@@ -9,15 +9,6 @@ body{margin:0;background:var(--bg);color:var(--text);min-height:100vh;
 .card{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--border);
   border-radius:16px;padding:28px}
 
-.steps{display:flex;justify-content:space-between;margin-bottom:28px}
-.step{flex:1;text-align:center;font-size:11px;color:var(--muted);position:relative}
-.step::before{content:attr(data-step);display:flex;align-items:center;justify-content:center;
-  width:26px;height:26px;border-radius:50%;background:#1a222c;border:1px solid var(--border);
-  margin:0 auto 6px;font-size:12px;font-weight:600;color:var(--muted)}
-.step.done::before{background:var(--accent);border-color:var(--accent);color:#06130c}
-.step.active::before{border-color:var(--accent);color:var(--accent)}
-.step span{display:block}
-
 .screen{display:none}
 .screen.active{display:block}
 h1{font-size:17px;margin:0 0 6px}
