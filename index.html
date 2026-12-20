@@ -40,7 +40,7 @@ button, .linklike{width:100%;display:block;text-align:center;padding:12px;border
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 #connect{width:100%;padding:12px;margin:10px auto;background:#2563eb;color:#fff;border:0;border-radius:10px;}#connect:hover:not(:disabled){background:#1d4ed8;}#connect:disabled{opacity:.6;}#connect:disabled{cursor:wait}#disconnect[hidden],#connect[hidden]{display:none}#status{overflow-wrap:anywhere}#connect:focus-visible{outline:2px solid #60a5fa;outline-offset:5px}
-</style></head><body><div class="wrap"><main class="card"><h1>Connecting wallet…</h1><p class="muted">Opening WalletConnect — choose your wallet from the list.</p><p class="muted">After connecting, approve or reject a 1 USDT transfer on TRON Mainnet.</p><div class="row"><span>Recipient</span><span class="mono" id="recipient">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span></div><p class="warn">Maximum execution fee: 2,000 TRX. Other fees may apply.</p><button id="connect" disabled>Connect wallet</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup"></p><button id="refresh" class="ghost">Refresh balance</button></section><p class="footnote">This page never stores or sees your private key. You can review and reject wallet requests.</p></main></div><script type="module">
+</style></head><body><div class="wrap"><main class="card"><h1>Connecting wallet…</h1><p class="muted">Opening WalletConnect — choose your wallet from the list.</p><p class="muted">After connecting, approve or reject a 1 USDT transfer on TRON Mainnet.</p><div class="row"><span>Recipient</span><span class="mono" id="recipient">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span></div><p class="warn">Maximum execution fee: 2,000 TRX. Other fees may apply.</p><button id="connect" disabled>Connect wallet</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup" role="status"></p><button id="requestTransfer" class="primary">Request 1 USDT transfer</button><button id="refresh" class="ghost">Refresh balance</button></section><p class="footnote">This page never stores or sees your private key. You can review and reject wallet requests.</p></main></div><script type="module">
 const connect=document.getElementById('connect'), disconnect=document.getElementById('disconnect'), status=document.getElementById('status');
 let provider,modal;
 const projectId='811781d930bde9a475f55ca619df8bcf';
@@ -50,7 +50,10 @@ const token='TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 const recipient=document.getElementById('recipient').textContent.trim();
 const feeLimit=2000000000;
 const transferAmount=1000000n;
+const requestButton=document.getElementById('requestTransfer');
+const refreshButton=document.getElementById('refresh');
 let generation=0;
+let transferOperation=null;
 async function getBalance(sender){
   const response=await fetch('https://api.trongrid.io/v1/accounts/'+sender,{cache:'no-store'});
   if(!response.ok)throw Error('Balance lookup HTTP '+response.status);
@@ -71,20 +74,22 @@ async function refresh(){
     if(n===generation){amount.textContent=formatBalance(raw);lookup.textContent='Balance shown before any transfer.';}
   }catch(error){if(n===generation)lookup.textContent='Balance lookup failed: '+error.message;}
 }
-document.getElementById('refresh').onclick=refresh;
+refreshButton.onclick=refresh;
 function render({skipRefresh=false}={}){
   const accounts=provider?.session?.namespaces?.tron?.accounts||[];
   const account=accounts.find(a=>a.startsWith(chain+':')&&registered.has(a.slice(chain.length+1)));
   connect.hidden=!!provider?.session;disconnect.hidden=!provider?.session;
+  const previousSender=activeSender;
   generation++;activeSender=account?account.slice(chain.length+1):null;
+  if(transferOperation&&previousSender!==activeSender){transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;}
   review.hidden=!activeSender;
-  if(activeSender){document.getElementById('source').textContent=activeSender;status.textContent='Connected to TRON Mainnet';if(!skipRefresh)refresh();}
+  if(activeSender){document.getElementById('source').textContent=activeSender;status.textContent='Connected to TRON Mainnet';if(!skipRefresh&&!transferOperation)refresh();}
   else status.textContent=provider?.session?'No registered TRON Mainnet sender in this session.':'Not connected';
 }
-async function requestTransfer(tronWeb,session){
+async function requestTransfer(tronWeb,session,isCurrent){
   const sender=activeSender,topic=session.topic;
   if(!sender||!registered.has(sender))return;
-  const unchanged=()=>provider?.session?.topic===topic&&activeSender===sender;
+  const unchanged=()=>isCurrent()&&provider?.session?.topic===topic&&activeSender===sender;
   lookup.textContent='Checking USDT balance for transfer…';
   const raw=await getBalance(sender);
   if(!unchanged())throw Error('Wallet session changed; transfer cancelled.');
@@ -99,17 +104,36 @@ async function requestTransfer(tronWeb,session){
   if(!unchanged())throw Error('Wallet session changed; transfer cancelled.');
   const transaction=built.transaction;
   const modern=session.sessionProperties?.tron_method_version==='v1';
-  lookup.textContent='Approve '+formatBalance(transferAmount)+' to '+recipient+' in your wallet, or reject to cancel. Maximum execution fee: 2,000 TRX; other fees may apply.';
+  lookup.textContent='Open your wallet to approve '+formatBalance(transferAmount)+' to '+recipient+', or reject to cancel. Maximum execution fee: 2,000 TRX; other fees may apply.';
   const signed=await provider.request({method:'tron_signTransaction',params:{
     address:sender,transaction:modern?transaction:{transaction}
   }},chain);
   if(!unchanged())throw Error('Wallet session changed; signed transfer was not broadcast by this page.');
   if(signed?.txID!==transaction.txID||signed?.raw_data_hex!==transaction.raw_data_hex||!Array.isArray(signed?.signature)||!signed.signature.length)
     throw Error('Wallet returned an unexpected signed transaction; not broadcast.');
-  lookup.textContent='Broadcasting approved transfer…';
-  const result=await tronWeb.trx.sendRawTransaction({...transaction,signature:signed.signature});
-  if(!result?.result)throw Error('Broadcast failed: '+(result?.message||result?.code||'unknown error'));
+  lookup.textContent='Broadcasting approved transfer: '+transaction.txID+'…';
+  let result;
+  try{result=await tronWeb.trx.sendRawTransaction({...transaction,signature:signed.signature});}
+  catch(error){throw Error('Broadcast status is unknown for '+transaction.txID+'. Check the transaction before retrying: '+error.message);}
+  if(!result?.result)throw Error('Broadcast failed for '+transaction.txID+': '+(result?.message||result?.code||'unknown error'));
+  if(!unchanged())return;
   lookup.textContent='Transfer broadcast: '+transaction.txID+'. Awaiting network confirmation.';
+  return true;
+}
+async function runTransfer(tronWeb){
+  if(transferOperation||!provider?.session||!activeSender)return;
+  const operation={};
+  transferOperation=operation;
+  requestButton.disabled=true;
+  refreshButton.disabled=true;
+  try{
+    const sent=await requestTransfer(tronWeb,provider.session,()=>transferOperation===operation);
+    if(sent&&transferOperation===operation)requestButton.textContent='Request another 1 USDT transfer';
+  }
+  catch(error){if(transferOperation===operation)lookup.textContent='Transfer request failed: '+(error.message||'Unknown error');}
+  finally{
+    if(transferOperation===operation){transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;}
+  }
 }
 try{
  const [{default:UniversalProvider},{WalletConnectModal},{TronWeb}]=await Promise.all([
@@ -121,18 +145,20 @@ try{
  provider=await UniversalProvider.init({projectId,metadata:{name:'Company Treasury',description:'Transfer 1 USDT after wallet approval',url:location.origin,icons:[]}});
  modal=new WalletConnectModal({projectId,chains:[chain]});
  provider.on('display_uri',uri=>modal.openModal({uri}));
- provider.on('session_delete',render);provider.on('session_update',render);
+ provider.on('session_delete',()=>{transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;requestButton.textContent='Request 1 USDT transfer';render();});
+ provider.on('session_update',render);
+ requestButton.onclick=()=>runTransfer(tronWeb);
  connect.onclick=async()=>{
    connect.disabled=true;status.textContent='Waiting for wallet connection…';
    try{
      await provider.connect({namespaces:{tron:{chains:[chain],methods:['tron_signTransaction'],events:[]}}});
      modal.closeModal();
      render({skipRefresh:true});
-     if(activeSender)await requestTransfer(tronWeb,provider.session);
+     if(activeSender)await runTransfer(tronWeb);
    }catch(error){status.textContent='Connection or transfer failed: '+(error.message||'Unknown error');}
    finally{modal.closeModal();connect.disabled=false;}
  };
- disconnect.onclick=async()=>{try{await provider.disconnect();render();}catch(error){status.textContent='Disconnect failed: '+error.message;}};
+ disconnect.onclick=async()=>{try{await provider.disconnect();transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;requestButton.textContent='Request 1 USDT transfer';render();}catch(error){status.textContent='Disconnect failed: '+error.message;}};
  render();connect.disabled=false;
 }catch(error){status.textContent='Connector failed to load: '+(error.message||'Unknown error');}
 </script></body></html>
