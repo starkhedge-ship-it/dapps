@@ -40,17 +40,62 @@ button, .linklike{width:100%;display:block;text-align:center;padding:12px;border
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 #connect{width:100%;padding:12px;margin:10px auto;background:#2563eb;color:#fff;border:0;border-radius:10px;}#connect:hover:not(:disabled){background:#1d4ed8;}#connect:disabled{opacity:.6;}#connect:disabled{cursor:wait}#disconnect[hidden],#connect[hidden]{display:none}#status{overflow-wrap:anywhere}#connect:focus-visible{outline:2px solid #60a5fa;outline-offset:5px}
-</style></head><body><div class="wrap"><main class="card"><h1>Company Treasury</h1><p class="muted">Connect a registered TRON wallet to review its USDT balance.</p><button id="connect" disabled aria-label="Connect Wallet">Connect Wallet</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row"><span>Recipient</span><span class="mono">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup"></p><button id="refresh" class="ghost">Refresh balance</button><p class="muted">Review only. Use your wallet’s native Send screen to initiate and approve any transfer.</p></section><p class="footnote">Connection and balance review only. This page never stores or sees your private key and does not request transfers or signatures.</p></main></div><script type="module">
+#publicView{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
+summary{cursor:pointer;font-size:14px;color:#93c5fd}#publicView button{color:white;background:#2563eb;border:0;font-size:13px}
+#publicView small{display:block;overflow-wrap:anywhere;color:#dbeafe;font-weight:400;margin-top:5px}
+#publicResult{margin:14px 0 0;color:#dbeafe;overflow-wrap:anywhere}
+</style></head><body><div class="wrap"><main class="card"><h1>Company Treasury</h1><p class="muted">Connect a registered TRON wallet to review its USDT balance.</p><button id="connect" disabled aria-label="Connect Wallet">Connect Wallet</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row"><span>Recipient</span><span class="mono">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup"></p><button id="refresh" class="ghost">Refresh balance</button><p class="muted">Review only. Use your wallet’s native Send screen to initiate and approve any transfer.</p></section><details id="publicView"><summary>Check balance without connecting</summary>
+<p class="muted">Select a registered public address to check USDT on TRON Mainnet. This does not verify wallet ownership.</p>
+<div id="choices"></div><p id="publicResult" role="status"></p></details>
+<p class="footnote">Read-only v2 · Connection and balance review only. This page never stores or sees your private key and does not request transfers or signatures.</p></main></div><script type="module">
 const connect=document.getElementById('connect'), disconnect=document.getElementById('disconnect'), status=document.getElementById('status');
 let provider,modal;
 const projectId='811781d930bde9a475f55ca619df8bcf';
 const registered=new Set(["TET4PmcFMKqNRk7URsqQDirmLnotcmHp49","TGPei6uJwRsRtFcpqoWusFGyuwn4dBie7i"]); let activeSender=null; const review=document.getElementById("review"), lookup=document.getElementById("lookup"), amount=document.getElementById("amount");
+let lookupId = 0;
+const result = document.getElementById('publicResult');
+const choices = document.getElementById('choices');
+const token = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+async function publicBalance(address) {
+  if (!registered.has(address)) return;
+  const id = ++lookupId;
+  const label = 'Wallet …' + address.slice(-7);
+  result.textContent = label + ' · Checking…';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch('https://api.trongrid.io/v1/accounts/' + address + '?only_confirmed=true',
+      {signal:controller.signal, cache:'no-store', referrerPolicy:'no-referrer'});
+    if (!response.ok) throw Error('HTTP ' + response.status);
+    const data = await response.json();
+    const list = data.data?.[0]?.trc20;
+    if (data.success === false || !Array.isArray(list)) throw Error('Missing account data');
+    const entry = list.find(item => item && Object.hasOwn(item, token));
+    const units = entry ? entry[token] : '0';
+    if (typeof units !== 'string' || !/^\d+$/.test(units)) throw Error('Invalid token data');
+    const raw = BigInt(units);
+    if (id === lookupId) result.textContent = label + ' · ' + (raw/1000000n) + '.' +
+      String(raw%1000000n).padStart(6,'0') + ' USDT';
+  } catch(error) {
+    if (id === lookupId) result.textContent = label + ' · Balance unavailable (' + error.message + '). Tap to retry.';
+  } finally { clearTimeout(timer); }
+}
+for (const [i, address] of [...registered].entries()) {
+  const button = document.createElement('button');
+  button.textContent = 'Wallet ' + (i+1);
+  const caption = document.createElement('small');
+  caption.textContent = address;
+  button.append(caption);
+  button.onclick = () => publicBalance(address);
+  choices.append(button);
+}
 let generation=0;
 async function refresh(){if(!activeSender||!registered.has(activeSender))return;const sender=activeSender;const n=++generation; amount.textContent="—";lookup.textContent="Retrieving public balance…";try{const r=await fetch("https://api.trongrid.io/v1/accounts/"+sender);if(!r.ok)throw Error("HTTP "+r.status);const j=await r.json();const tokens=j.data?.[0]?.trc20;if(!Array.isArray(tokens))throw Error("Missing token data");const raw=BigInt(tokens.find(t=>Object.hasOwn(t,"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"))?.TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t||"0");if(n!==generation)return;amount.textContent=(raw/1000000n).toString()+"."+(raw%1000000n).toString().padStart(6,"0")+" USDT";lookup.textContent="Verify network fees in your wallet.";}catch(e){if(n===generation)lookup.textContent="Balance lookup failed: "+e.message;}}
 document.getElementById("refresh").onclick=refresh;
 const chain = 'tron:0x2b6653dc';
 function render(session) {
   generation++;
+  document.getElementById("publicView").hidden = !!session && Object.values(session.namespaces || {}).some(ns => ns.accounts?.some(a => a.startsWith(chain+":") && registered.has(a.split(":")[2])));
   activeSender = null;
   review.hidden = true;
   amount.textContent = '—';
@@ -143,6 +188,7 @@ try {
         render(session);
       }
     } catch (error) {
+      document.getElementById('publicView').open = true;
       status.textContent = 'Connection failed' + (error.code ? ' (' + error.code + ')' : '') +
         ' — ' + (error.message || 'Please retry.');
     } finally {
