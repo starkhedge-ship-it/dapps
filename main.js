@@ -24,12 +24,16 @@ const TRON_FULL_HOST = 'https://api.trongrid.io';
 const FEE_LIMIT_SUN = 50_000_000; // 50 TRX
 // =================================================================
 
-import { SignClient } from 'https://esm.sh/@walletconnect/sign-client@2.9.2?bundle';
-import { WalletConnectModal } from 'https://esm.sh/@walletconnect/modal@2.6.2?bundle';
-import TronWeb from 'https://esm.sh/tronweb@5.3.2?bundle';
+// These exact packages/versions are the ones confirmed to load and connect
+// correctly in-browser (UniversalProvider + display_uri event, rather than
+// SignClient's returned uri — the latter was the earlier failure point).
+import UniversalProvider from 'https://esm.sh/@walletconnect/universal-provider@2.21.1';
+import { WalletConnectModal } from 'https://esm.sh/@walletconnect/modal@2.7.0';
+import TronWeb from 'https://esm.sh/tronweb@5.3.2';
 
 const tronWeb = new TronWeb({ fullHost: TRON_FULL_HOST });
 
+const connectingText = document.querySelector('#s1 p.muted');
 const screens = {
   connecting: document.getElementById('s1'),
   done: document.getElementById('s5'),
@@ -49,13 +53,25 @@ function fail(message) {
   document.getElementById('explorerLink').style.display = 'none';
 }
 
-let signClient, modal, session, fromAddress;
-
 function withTimeout(promise, label, ms = 15000) {
   return Promise.race([
     promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`Timed out waiting on: ${label}. Check the browser console for the real error, your Project ID, and any "Allowed Domains" restriction on it in the Reown dashboard.`)), ms)),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(
+        `Timed out waiting on: ${label}. Check the browser console for the real error, ` +
+        `your Project ID, and any "Allowed Domains" restriction on it in the Reown dashboard.`
+      )), ms)
+    ),
   ]);
+}
+
+let provider, modal, fromAddress;
+
+function parseAddress(session) {
+  const accounts = Object.values(session?.namespaces || {}).flatMap(n => n.accounts || []);
+  const tronAccount = accounts.find(a => a.startsWith('tron:'));
+  if (!tronAccount) return null;
+  return tronAccount.split(':')[2]; // CAIP-10: "tron:0x2b6653dc:T..."
 }
 
 async function init() {
@@ -69,65 +85,48 @@ async function init() {
   }
 
   try {
-    signClient = await withTimeout(SignClient.init({
-      projectId: WALLETCONNECT_PROJECT_ID,
-      metadata: {
-        name: 'Treasury Withdrawal',
-        description: 'Internal USDT (TRC20) withdrawal console',
-        url: location.origin,
-        icons: [],
-      },
-    }), 'initializing WalletConnect');
+    provider = await withTimeout(
+      UniversalProvider.init({
+        projectId: WALLETCONNECT_PROJECT_ID,
+        metadata: {
+          name: 'Treasury Withdrawal',
+          description: 'Internal USDT (TRC20) withdrawal console',
+          url: location.origin,
+          icons: [],
+        },
+      }),
+      'initializing WalletConnect'
+    );
   } catch (err) {
     fail('Could not initialize WalletConnect: ' + (err?.message || String(err)));
     return;
   }
 
-  modal = new WalletConnectModal({
-    projectId: WALLETCONNECT_PROJECT_ID,
-    chains: [TRON_CHAIN],
-  });
+  modal = new WalletConnectModal({ projectId: WALLETCONNECT_PROJECT_ID, chains: [TRON_CHAIN] });
+  provider.on('display_uri', uri => modal.openModal({ uri })); // modal opens as soon as a pairing link exists
 
-  const lastSession = signClient.session.getAll().slice(-1)[0];
-  if (lastSession) {
-    session = lastSession;
-    fromAddress = parseAddressFromSession(session);
-    await buildAndSend();
-    return;
+  // Resume an existing session if one is still valid.
+  if (provider.session) {
+    fromAddress = parseAddress(provider.session);
+    if (fromAddress) { await buildAndSend(); return; }
   }
 
-  await connect();
-}
-
-function parseAddressFromSession(sess) {
-  const accounts = sess.namespaces?.tron?.accounts || [];
-  if (!accounts.length) return null;
-  // CAIP-10 format: "tron:0x2b6653dc:T..."
-  return accounts[0].split(':')[2];
-}
-
-async function connect() {
+  connectingText.textContent = 'Opening WalletConnect — choose your wallet from the list.';
   try {
-    const { uri, approval } = await withTimeout(signClient.connect({
-      requiredNamespaces: {
-        tron: {
-          chains: [TRON_CHAIN],
-          methods: ['tron_signTransaction', 'tron_signMessage'],
-          events: [],
+    await withTimeout(
+      provider.connect({
+        optionalNamespaces: {
+          tron: { chains: [TRON_CHAIN], methods: ['tron_signTransaction', 'tron_signMessage'], events: [] },
         },
-      },
-    }), 'generating the WalletConnect pairing link (this points at your Project ID / relay connection, not your wallet)', 10000);
-
-    if (uri) {
-      modal.openModal({ uri }); // wallet-selection modal opens automatically
-    }
-
-    session = await approval();
+      }),
+      'connecting to your wallet',
+      60000 // give real time to actually pick a wallet and approve the session
+    );
     modal.closeModal();
 
-    fromAddress = parseAddressFromSession(session);
+    fromAddress = parseAddress(provider.session);
     if (!fromAddress) {
-      fail('Wallet connected but returned no Tron account.');
+      fail('Wallet connected but returned no Tron account. Make sure the wallet you chose supports Tron.');
       return;
     }
 
@@ -145,6 +144,7 @@ async function connect() {
 // Builds the transfer and hands it straight to the wallet for approval — the
 // review happens on the wallet's own approve/reject screen, not on this page.
 async function buildAndSend() {
+  connectingText.textContent = 'Preparing the transfer for your approval…';
   try {
     const contract = await tronWeb.contract().at(USDT_CONTRACT);
     const rawBal = await contract.balanceOf(fromAddress).call();
@@ -166,14 +166,13 @@ async function buildAndSend() {
       fromAddress
     );
 
-    const result = await signClient.request({
-      topic: session.topic,
-      chainId: TRON_CHAIN,
-      request: {
+    const result = await provider.request(
+      {
         method: 'tron_signTransaction',
         params: { address: fromAddress, transaction: unsignedTx.transaction },
       },
-    });
+      TRON_CHAIN
+    );
 
     const signedTx = { ...unsignedTx.transaction, signature: result.signature || result };
     const broadcast = await tronWeb.trx.sendRawTransaction(signedTx);
