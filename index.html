@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Treasury Withdrawal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <div class="card">
+
+    <!-- Step indicator -->
+    <div class="steps">
+      <div class="step" data-step="1">1<span>Connect</span></div>
+      <div class="step" data-step="2">2<span>Authorize</span></div>
+      <div class="step" data-step="3">3<span>Review</span></div>
+      <div class="step" data-step="4">4<span>Confirm</span></div>
+      <div class="step" data-step="5">5<span>Done</span></div>
+    </div>
+
+    <!-- Screen 1: connecting -->
+    <section id="s1" class="screen active">
+      <h1>Connecting wallet…</h1>
+      <p class="muted">Opening WalletConnect — choose Trust Wallet from the list.</p>
+      <div class="spinner"></div>
+    </section>
+
+    <!-- Screen 2: authorizing (brief, shown while session confirms) -->
+    <section id="s2" class="screen">
+      <h1>Authorizing session…</h1>
+      <p class="muted">Approve the connection request inside Trust Wallet.</p>
+      <div class="spinner"></div>
+    </section>
+
+    <!-- Screen 3: review -->
+    <section id="s3" class="screen">
+      <h1>Review transfer</h1>
+      <div class="row"><span>From</span><span id="fromAddr" class="mono"></span></div>
+      <div class="row"><span>To</span><span id="toAddr" class="mono"></span></div>
+      <div class="row big"><span>Amount</span><span id="amount"></span></div>
+      <div class="row"><span>Network fee (limit)</span><span id="feeLimit"></span></div>
+      <p class="warn" id="balanceWarn"></p>
+      <button id="confirmBtn" class="primary" disabled>Confirm in Trust Wallet</button>
+      <button id="cancelBtn" class="ghost">Cancel</button>
+    </section>
+
+    <!-- Screen 4: waiting for in-wallet approval -->
+    <section id="s4" class="screen">
+      <h1>Waiting for approval…</h1>
+      <p class="muted">Check Trust Wallet and approve the transaction there.</p>
+      <div class="spinner"></div>
+    </section>
+
+    <!-- Screen 5: done -->
+    <section id="s5" class="screen">
+      <h1 id="resultTitle">Completed</h1>
+      <p class="muted" id="resultMsg"></p>
+      <div class="row"><span>Transaction hash</span></div>
+      <div class="hash mono" id="txHash"></div>
+      <a id="explorerLink" class="primary linklike" target="_blank" rel="noopener">View on Tronscan</a>
+      <button id="restartBtn" class="ghost">Start another withdrawal</button>
+    </section>
+
+    <p class="footnote">
+      This page never stores or sees your private key. Every transfer is signed inside your own
+      wallet app, where you can review and reject it.
+    </p>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
