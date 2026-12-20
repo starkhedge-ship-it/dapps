@@ -44,10 +44,27 @@ button, .linklike{width:100%;display:block;text-align:center;padding:12px;border
 summary{cursor:pointer;font-size:14px;color:#93c5fd}#publicView button{color:white;background:#2563eb;border:0;font-size:13px}
 #publicView small{display:block;overflow-wrap:anywhere;color:#dbeafe;font-weight:400;margin-top:5px}
 #publicResult{margin:14px 0 0;color:#dbeafe;overflow-wrap:anywhere}
-#stopWaiting[hidden]{display:none!important}</style></head><body><div class="wrap"><main class="card"><h1>Company Treasury</h1><p class="muted">Connect a registered TRON wallet to review its USDT balance.</p><button id="connect" disabled aria-label="Connect Wallet">Connect Wallet</button><button class="ghost" style="display:revert;width:100%" id="stopWaiting" hidden>Cancel connection</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row"><span>Recipient</span><span class="mono">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup"></p><button id="refresh" class="ghost">Refresh balance</button><p class="muted">Review only. Use your wallet’s native Send screen to initiate and approve any transfer.</p></section><details style="margin:12px 0;font-size:13px;color:#b6c5da"><summary>Connection details</summary><pre id="trace" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6" aria-live="polite">Ready for a read-only TRON connection.</pre></details><details id="publicView"><summary>Check balance without connecting</summary>
+#stopWaiting[hidden]{display:none!important}#preview{border:0;background:#2563eb;color:white}
+#preview:disabled{opacity:.5;cursor:default}
+#sheet{background:#0b0f14;padding:16px;border-radius:12px;margin:14px 0}
+#sheet h2{font-size:16px;margin:0 0 12px}
+#sheet .muted{margin:12px 0 2px}
+#sheet .mono{text-align:left;font-size:14px;overflow-wrap:anywhere}
+#sum{display:block;font-size:21px;color:#93c5fd;overflow-wrap:anywhere}
+#review .row{flex-wrap:wrap}#amount{overflow-wrap:anywhere}
+[hidden]{display:none!important}</style></head><body><div class="wrap"><main class="card"><h1>Company Treasury</h1><p class="muted">Connect a registered TRON wallet to review its USDT balance.</p><button id="connect" disabled aria-label="Connect Wallet">Connect Wallet</button><button class="ghost" style="display:revert;width:100%" id="stopWaiting" hidden>Cancel connection</button><p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost" hidden>Disconnect</button><section id="review" hidden><div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div><div class="row big"><span>USDT balance</span><span id="amount">—</span></div><p class="warn" id="lookup"></p><button id="preview" disabled>Review full balance</button>
+<section id="sheet" hidden aria-live="polite">
+<h2>Transfer review</h2>
+<strong id="sum"></strong>
+<p class="muted">TRON Mainnet · USDT (TRC20) · Full balance</p>
+<p class="muted">From</p><div class="mono" id="fromReview"></div>
+<p class="muted">To · Treasury</p><div class="mono">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</div>
+<p class="warn">No funds sent. Verify the recipient, amount and network fee in Trust Wallet before sending.</p>
+<button class="ghost" id="back">Close review</button></section>
+<button id="refresh" class="ghost">Refresh balance</button></section><details style="margin:12px 0;font-size:13px;color:#b6c5da"><summary>Connection details</summary><pre id="trace" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6" aria-live="polite">Ready for a read-only TRON connection.</pre></details><details id="publicView"><summary>Check balance without connecting</summary>
 <p class="muted">Select a registered public address to check USDT on TRON Mainnet. This does not verify wallet ownership.</p>
 <div id="choices"></div><p id="publicResult" role="status"></p></details>
-<p class="footnote">Read-only v3 · Connection and balance review only. This page never stores or sees your private key and does not request transfers or signatures.</p></main></div><script type="module">
+<p class="footnote">Read-only v4 · Connection and balance review only. This page never stores or sees your private key and does not request transfers or signatures.</p></main></div><script type="module">
 const connect=document.getElementById('connect'), disconnect=document.getElementById('disconnect'), status=document.getElementById('status');
 let provider,modal;
 const projectId='811781d930bde9a475f55ca619df8bcf';
@@ -90,11 +107,49 @@ for (const [i, address] of [...registered].entries()) {
   choices.append(button);
 }
 let generation=0;
-async function refresh(){if(!activeSender||!registered.has(activeSender))return;const sender=activeSender;const n=++generation; amount.textContent="—";lookup.textContent="Retrieving public balance…";try{const r=await fetch("https://api.trongrid.io/v1/accounts/"+sender);if(!r.ok)throw Error("HTTP "+r.status);const j=await r.json();const tokens=j.data?.[0]?.trc20;if(!Array.isArray(tokens))throw Error("Missing token data");const raw=BigInt(tokens.find(t=>Object.hasOwn(t,"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"))?.TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t||"0");if(n!==generation)return;amount.textContent=(raw/1000000n).toString()+"."+(raw%1000000n).toString().padStart(6,"0")+" USDT";lookup.textContent="Verify network fees in your wallet.";}catch(e){if(n===generation)lookup.textContent="Balance lookup failed: "+e.message;}}
+const preview=document.getElementById('preview'), sheet=document.getElementById('sheet');
+function closeReview(){
+  sheet.hidden=true;
+  preview.hidden=false;
+  document.getElementById('sum').textContent='';
+  document.getElementById('fromReview').textContent='';
+}
+document.getElementById('back').onclick=closeReview;
+async function refresh(event,show=false){
+  if(!registered.has(activeSender))return;
+  const sender=activeSender, n=++generation;
+  closeReview();
+  preview.disabled=true;
+  amount.textContent='—';
+  lookup.textContent='Checking balance…';
+  try {
+    const r=await fetch('https://api.trongrid.io/v1/accounts/'+sender+'?only_confirmed=true',
+      {cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    const j=await r.json(), tokens=j.data?.[0]?.trc20;
+    if(j.success===false || !Array.isArray(tokens))throw Error('Missing account data');
+    const item=tokens.find(t=>t&&Object.hasOwn(t,token));
+    const units=item?item[token]:'0';
+    if(typeof units!=='string'||!/^\d+$/.test(units))throw Error('Invalid balance');
+    if(n!==generation||sender!==activeSender)return;
+    const raw=BigInt(units);
+    amount.textContent=(raw/1000000n)+'.'+String(raw%1000000n).padStart(6,'0')+' USDT';
+    lookup.textContent=raw?'Checked at '+new Date().toLocaleTimeString():'No USDT to review.';
+    preview.disabled=!raw;
+    if(show&&raw){
+      document.getElementById('sum').textContent=amount.textContent;
+      document.getElementById('fromReview').textContent=sender;
+      sheet.hidden=false;
+      preview.hidden=true;
+    }
+  }catch(e){if(n===generation)lookup.textContent='Balance unavailable — '+e.message;}
+}
+preview.onclick=()=>refresh(null,true);
 document.getElementById("refresh").onclick=refresh;
 const chain = 'tron:0x2b6653dc';
 function render(session) {
   generation++;
+  closeReview(); preview.disabled=true;
   document.getElementById("publicView").hidden = !!session && Object.values(session.namespaces || {}).some(ns => ns.accounts?.some(a => a.startsWith(chain+":") && registered.has(a.split(":")[2])));
   activeSender = null;
   review.hidden = true;
@@ -157,7 +212,7 @@ try {
     const id = ++attempt;
     const log = document.getElementById('trace');
     const start = Date.now();
-    log.textContent = 'v3 · TRON Mainnet required · No signing permissions';
+    log.textContent = 'v4 · TRON Mainnet required · No signing permissions';
     function step(message) {
       if (attempt === id) log.textContent += '\n' + ((Date.now()-start)/1000).toFixed(1) + 's  ' + message;
     }
