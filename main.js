@@ -23,7 +23,7 @@ const TRON_FULL_HOST = 'https://api.trongrid.io';
 const FEE_LIMIT_SUN = 50_000_000; // 50 TRX
 // =================================================================
 
-import { SignClient } from 'https://esm.sh/@walletconnect/sign-client@2.11.0';
+import { SignClient } from 'https://esm.sh/@walletconnect/sign-client@2.9.2';
 import { WalletConnectModal } from 'https://esm.sh/@walletconnect/modal@2.6.2';
 import TronWeb from 'https://esm.sh/tronweb@5.3.2';
 
