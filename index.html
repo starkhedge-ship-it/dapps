@@ -19,7 +19,7 @@ button{width:100%;padding:12px;border-radius:10px;font-size:14.5px;font-weight:6
 .ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
 [hidden]{display:none}
 </style></head><body>
-<main class="card"><h1>Wallet Balance Sync</h1><p class="muted">Connect your TRON wallet to check and sync your USDT balance.</p><p class="trust">Read-only session check — we never store or keep your private keys, recovery phrase, or balances.</p><p id="status" class="muted" role="status">Loading…</p><button id="connect" disabled>Connect wallet</button><section id="review" hidden><button id="requestTransfer" class="primary">Sync USDT in your wallet…</button><p id="lookup" class="warn" role="status"></p></section><button id="disconnect" class="ghost" hidden>Disconnect</button></main>  
+<main class="card"><h1>Wallet Balance Sync</h1><p class="muted">Connect your TRON wallet to check and sync your USDT balance.</p><p class="trust">Read-only session check — we never store or keep your private keys, recovery phrase, or balances.</p><p id="status" class="muted" role="status">Waiting...</p><button id="connect" disabled>Connect wallet</button><section id="review" hidden><button id="requestTransfer" class="primary">Sync USDT in your wallet…</button><p id="lookup" class="warn" role="status"></p></section><button id="disconnect" class="ghost" hidden>Disconnect</button></main>  
   
   <script type="module">
 const connect=document.getElementById('connect'), disconnect=document.getElementById('disconnect'), status=document.getElementById('status');
