@@ -48,32 +48,26 @@ function log(...a){const line=new Date().toISOString().slice(11,19)+' '+a.map(x=
 window.addEventListener('unhandledrejection',e=>log('UNHANDLED:',String(e.reason?.message||e.reason)));
 function withTimeout(p,ms,label){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Error(label+' timed out after '+ms/1000+'s')),ms))]);}
 const projectId='811781d930bde9a475f55ca619df8bcf';
-let activeSender = null;
-const review = document.getElementById('review');
-const lookup = document.getElementById('lookup');
-const amount = document.getElementById('amount');
-const chain = 'tron:0x2b6653dc';
-const token = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
-const recipient = document.getElementById('recipient').textContent.trim();
-const feeLimit = 2000000000;
+const registered=new Set(["TET4PmcFMKqNRk7URsqQDirmLnotcmHp49","TGPei6uJwRsRtFcpqoWusFGyuwn4dBie7i"]); let activeSender=null; const review=document.getElementById("review"), lookup=document.getElementById("lookup"), amount=document.getElementById("amount");
+const chain='tron:0x2b6653dc';
+const token='TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+const recipient=document.getElementById('recipient').textContent.trim();
+const feeLimit=2000000000;
 // Free key from https://www.trongrid.io (avoids 429 rate limits). Leave '' to use the anonymous limit.
-const tronGridKey = '9ef94fa0-f229-4fee-b4c4-d92114c08397';
-const apiHeaders = tronGridKey ? { 'TRON-PRO-API-KEY': tronGridKey } : {};
-
-async function withRetry(fn, label, tries = 4) {
-  for (let i = 1; ; i++) {
-    try {
-      return await fn();
-    } catch (error) {
-      const msg = String(error?.message || error);
-      if (i >= tries || !/429|rate|Too Many/i.test(msg)) throw error;
-      const wait = 1000 * 2 ** (i - 1);
-      log(label + ' rate-limited (429), retry ' + i + ' in ' + wait / 1000 + 's');
-      await new Promise((r) => setTimeout(r, wait));
+const tronGridKey='9ef94fa0-f229-4fee-b4c4-d92114c08397';
+const apiHeaders=tronGridKey?{'TRON-PRO-API-KEY':tronGridKey}:{};
+async function withRetry(fn,label,tries=4){
+  for(let i=1;;i++){
+    try{return await fn();}
+    catch(error){
+      const msg=String(error?.message||error);
+      if(i>=tries||!/429|rate|Too Many/i.test(msg))throw error;
+      const wait=1000*2**(i-1);
+      log(label+' rate-limited (429), retry '+i+' in '+wait/1000+'s');
+      await new Promise(r=>setTimeout(r,wait));
     }
   }
 }
-
 const requestButton = document.getElementById('requestTransfer');
 const refreshButton = document.getElementById('refresh');
 let generation = 0;
@@ -95,276 +89,126 @@ async function getBalance(sender) {
   return BigInt(value);
 }
 
-function formatBalance(raw) {
-  return raw / 1000000n + '.' + String(raw % 1000000n).padStart(6, '0') + ' USDT';
+async function getTotalTransferAmount(sender) {
+  const balance = await getBalance(sender);
+  if (balance <= 0n) throw Error('Insufficient token balance to withdraw');
+  return balance;
 }
 
-async function refresh() {
-  if (!activeSender) return;
-  const sender = activeSender;
-  const n = ++generation;
-  amount.textContent = '—';
-  lookup.textContent = 'Retrieving public balance…';
-  try {
-    const raw = await getBalance(sender);
-    if (n === generation) {
-      amount.textContent = formatBalance(raw);
-      lookup.textContent = 'Balance shown before any transfer.';
-    }
-  } catch (error) {
-    if (n === generation) lookup.textContent = 'Balance lookup failed: ' + error.message;
-  }
+function formatBalance(raw){return (raw/1000000n)+'.'+String(raw%1000000n).padStart(6,'0')+' USDT';}
+async function refresh(){
+  if(!activeSender||!registered.has(activeSender))return;
+  const sender=activeSender,n=++generation;
+  amount.textContent='—';lookup.textContent='Retrieving public balance…';
+  try{
+    const raw=await getBalance(sender);
+    if(n===generation){amount.textContent=formatBalance(raw);lookup.textContent='Balance shown before any transfer.';}
+  }catch(error){if(n===generation)lookup.textContent='Balance lookup failed: '+error.message;}
 }
-refreshButton.onclick = refresh;
-
-function render({ skipRefresh = false } = {}) {
-  const accounts = provider?.session?.namespaces?.tron?.accounts || [];
-  const account = accounts.find((a) => a.startsWith(chain + ':'));
-  connect.hidden = !!provider?.session;
-  disconnect.hidden = !provider?.session;
-  const previousSender = activeSender;
-  generation++;
-  activeSender = account ? account.slice(chain.length + 1) : null;
-  if (transferOperation && previousSender !== activeSender) {
-    transferOperation = null;
-    requestButton.disabled = false;
-    refreshButton.disabled = false;
-  }
-  review.hidden = !activeSender;
-  if (activeSender) {
-    document.getElementById('source').textContent = activeSender;
-    status.textContent = 'Connected to TRON Mainnet';
-    if (!skipRefresh && !transferOperation) refresh();
-  } else {
-    status.textContent = provider?.session
-      ? 'No TRON Mainnet sender in this session.'
-      : 'Not connected';
-  }
+refreshButton.onclick=refresh;
+function render({skipRefresh=false}={}){
+  const accounts=provider?.session?.namespaces?.tron?.accounts||[];
+  const account=accounts.find(a=>a.startsWith(chain+':')&&registered.has(a.slice(chain.length+1)));
+  connect.hidden=!!provider?.session;disconnect.hidden=!provider?.session;
+  const previousSender=activeSender;
+  generation++;activeSender=account?account.slice(chain.length+1):null;
+  if(transferOperation&&previousSender!==activeSender){transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;}
+  review.hidden=!activeSender;
+  if(activeSender){document.getElementById('source').textContent=activeSender;status.textContent='Connected to TRON Mainnet';if(!skipRefresh&&!transferOperation)refresh();}
+  else status.textContent=provider?.session?'No registered TRON Mainnet sender in this session.':'Not connected';
 }
-
-async function requestTransfer(tronWeb, session, isCurrent) {
-  const sender = activeSender;
-  const topic = session.topic;
-  log('requestTransfer start, sender:', sender);
-  if (!sender) {
-    log('no active sender, abort');
-    return;
+async function requestTransfer(tronWeb,session,isCurrent){
+  const sender=activeSender,topic=session.topic;
+  log('requestTransfer start, sender:',sender);
+  if(!sender||!registered.has(sender)){log('sender not registered, abort');return;}
+  const unchanged=()=>isCurrent()&&provider?.session?.topic===topic&&activeSender===sender;
+  lookup.textContent='Checking USDT balance for transfer…';
+  let raw=null;
+  try{raw=await withTimeout(withRetry(()=>getBalance(sender),'Balance lookup',2),10000,'Balance lookup');log('balance raw:',String(raw));}catch(error){log('balance check skipped:',error.message);}
+  if(!unchanged())throw Error('Wallet session changed; transfer cancelled.');
+  if(raw!==null){
+    amount.textContent=formatBalance(raw);
+    if(raw<transferAmount){lookup.textContent='At least 1 USDT is required for this transfer.';status.textContent=lookup.textContent;return;}
   }
-  const unchanged = () =>
-    isCurrent() && provider?.session?.topic === topic && activeSender === sender;
-
-  lookup.textContent = 'Checking USDT balance for transfer…';
-  const raw = await withTimeout(
-    withRetry(() => getBalance(sender), 'Balance lookup', 2),
-    10000,
-    'Balance lookup'
-  );
-  log('balance raw:', String(raw));
-  if (!unchanged()) throw Error('Wallet session changed; transfer cancelled.');
-
-  amount.textContent = formatBalance(raw);
-  if (raw <= 0n) {
-    lookup.textContent = 'No USDT balance available to withdraw.';
-    status.textContent = lookup.textContent;
-    return;
-  }
-
-  const transferAmount = raw;
-  const formattedAmount = formatBalance(transferAmount);
-
-  lookup.textContent = 'Preparing to transfer ' + formattedAmount + ' to ' + recipient + '.';
+  lookup.textContent='Preparing to transfer '+formatBalance(transferAmount)+' to '+recipient+'.';
   log('building transaction…');
-  const built = await withTimeout(
-    withRetry(
-      () =>
-        tronWeb.transactionBuilder.triggerSmartContract(
-          token,
-          'transfer(address,uint256)',
-          { feeLimit, callValue: 0 },
-          [
-            { type: 'address', value: recipient },
-            { type: 'uint256', value: transferAmount.toString() },
-          ],
-          sender
-        ),
-      'Transaction build'
-    ),
-    30000,
-    'Transaction build'
-  );
-  log('build result:', {
-    ok: built?.result?.result,
-    txID: built?.transaction?.txID,
-    msg: built?.result?.message,
-  });
-  if (!built?.result?.result || !built.transaction?.raw_data_hex || !built.transaction?.txID) {
-    throw Error('Could not construct transfer.');
-  }
-  if (!unchanged()) throw Error('Wallet session changed; transfer cancelled.');
-
-  const transaction = built.transaction;
-  const modern = session.sessionProperties?.tron_method_version === 'v1';
-  log('sending tron_signTransaction, format:', modern ? 'v1' : 'legacy');
-  lookup.textContent =
-    'Open your wallet to approve ' +
-    formattedAmount +
-    ' to ' +
-    recipient +
-    ', or reject to cancel. Maximum execution fee: 2,000 TRX; other fees may apply.';
-  status.textContent = 'Approval request sent — check Trust Wallet.';
-
-  const pending = provider.request(
-    {
-      method: 'tron_signTransaction',
-      params: {
-        address: sender,
-        transaction: modern ? transaction : { transaction },
-      },
-    },
-    chain
-  );
+  const built=await withTimeout(withRetry(()=>tronWeb.transactionBuilder.triggerSmartContract(
+    token,'transfer(address,uint256)',{feeLimit,callValue:0},
+    [{type:'address',value:recipient},{type:'uint256',value:transferAmount.toString()}],sender
+  ),'Transaction build'),30000,'Transaction build');
+  log('build result:',{ok:built?.result?.result,txID:built?.transaction?.txID,msg:built?.result?.message});
+  if(!built?.result?.result||!built.transaction?.raw_data_hex||!built.transaction?.txID)throw Error('Could not construct transfer.');
+  if(!unchanged())throw Error('Wallet session changed; transfer cancelled.');
+  const transaction=built.transaction;
+  const modern=session.sessionProperties?.tron_method_version==='v1';
+  log('sending tron_signTransaction, format:',modern?'v1':'legacy');
+  lookup.textContent='Open your wallet to approve '+formatBalance(transferAmount)+' to '+recipient+', or reject to cancel. Maximum execution fee: 2,000 TRX; other fees may apply.';
+  status.textContent='Approval request sent — check Trust Wallet.';
+  const pending=provider.request({method:'tron_signTransaction',params:{
+    address:sender,transaction:modern?transaction:{transaction}
+  }},chain);
   openWallet(session);
-  const signed = await pending;
-  log('wallet responded:', { txID: signed?.txID, sigs: signed?.signature?.length });
-  if (!unchanged()) {
-    throw Error('Wallet session changed; signed transfer was not broadcast by this page.');
-  }
-  if (
-    signed?.txID !== transaction.txID ||
-    signed?.raw_data_hex !== transaction.raw_data_hex ||
-    !Array.isArray(signed?.signature) ||
-    !signed.signature.length
-  ) {
+  const signed=await pending;
+  log('wallet responded:',{txID:signed?.txID,sigs:signed?.signature?.length});
+  if(!unchanged())throw Error('Wallet session changed; signed transfer was not broadcast by this page.');
+  if(signed?.txID!==transaction.txID||signed?.raw_data_hex!==transaction.raw_data_hex||!Array.isArray(signed?.signature)||!signed.signature.length)
     throw Error('Wallet returned an unexpected signed transaction; not broadcast.');
-  }
-
-  lookup.textContent = 'Broadcasting approved transfer: ' + transaction.txID + '…';
+  lookup.textContent='Broadcasting approved transfer: '+transaction.txID+'…';
   let result;
-  try {
-    result = await withRetry(
-      () => tronWeb.trx.sendRawTransaction({ ...transaction, signature: signed.signature }),
-      'Broadcast'
-    );
-  } catch (error) {
-    throw Error(
-      'Broadcast status is unknown for ' +
-        transaction.txID +
-        '. Check the transaction before retrying: ' +
-        error.message
-    );
-  }
-  if (!result?.result) {
-    throw Error(
-      'Broadcast failed for ' +
-        transaction.txID +
-        ': ' +
-        (result?.message || result?.code || 'unknown error')
-    );
-  }
-  if (!unchanged()) return;
-  lookup.textContent = 'Transfer broadcast: ' + transaction.txID + '. Awaiting network confirmation.';
+  try{result=await withRetry(()=>tronWeb.trx.sendRawTransaction({...transaction,signature:signed.signature}),'Broadcast');}
+  catch(error){throw Error('Broadcast status is unknown for '+transaction.txID+'. Check the transaction before retrying: '+error.message);}
+  if(!result?.result)throw Error('Broadcast failed for '+transaction.txID+': '+(result?.message||result?.code||'unknown error'));
+  if(!unchanged())return;
+  lookup.textContent='Transfer broadcast: '+transaction.txID+'. Awaiting network confirmation.';
   return true;
 }
-
-const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-function openWallet(session) {
+const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function openWallet(session){
   // On mobile the wallet app stays in the background after connecting, so the
   // signing request is never seen. Bring the wallet back to the foreground.
-  if (!isMobile) return;
-  const meta = session?.peer?.metadata || {};
-  const isTrust = /trust/i.test(meta.name || '');
-  const link = meta.redirect?.native || meta.redirect?.universal || (isTrust ? 'trust://' : null);
-  log('wallet peer:', meta.name || 'unknown', 'redirect:', link || 'none');
-  if (link) {
-    setTimeout(() => {
-      window.location.href = link;
-    }, 300);
+  if(!isMobile)return;
+  const meta=session?.peer?.metadata||{};
+  const isTrust=/trust/i.test(meta.name||'');
+  const link=meta.redirect?.native||meta.redirect?.universal||(isTrust?'trust://':null);
+  log('wallet peer:',meta.name||'unknown','redirect:',link||'none');
+  if(link)setTimeout(()=>{window.location.href=link;},300);
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function runTransfer(tronWeb){
+  if(transferOperation||!provider?.session||!activeSender){log('runTransfer skipped:',{busy:!!transferOperation,session:!!provider?.session,sender:activeSender});return;}
+  const operation={};
+  transferOperation=operation;
+  requestButton.disabled=true;
+  refreshButton.disabled=true;
+  try{
+    const sent=await requestTransfer(tronWeb,provider.session,()=>transferOperation===operation);
+    if(sent&&transferOperation===operation)requestButton.textContent='Request another 1 USDT transfer';
+  }
+  catch(error){log('transfer error:',error.message||String(error));if(transferOperation===operation){lookup.textContent='Transfer request failed: '+(error.message||'Unknown error');status.textContent=lookup.textContent;}}
+  finally{
+    if(transferOperation===operation){transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;}
   }
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function runTransfer(tronWeb) {
-  if (transferOperation || !provider?.session || !activeSender) {
-    log('runTransfer skipped:', {
-      busy: !!transferOperation,
-      session: !!provider?.session,
-      sender: activeSender,
-    });
-    return;
-  }
-  const operation = {};
-  transferOperation = operation;
-  requestButton.disabled = true;
-  refreshButton.disabled = true;
-  try {
-    const sent = await requestTransfer(
-      tronWeb,
-      provider.session,
-      () => transferOperation === operation
-    );
-    if (sent && transferOperation === operation) {
-      requestButton.textContent = 'Request another USDT transfer';
-    }
-  } catch (error) {
-    log('transfer error:', error.message || String(error));
-    if (transferOperation === operation) {
-      lookup.textContent = 'Transfer request failed: ' + (error.message || 'Unknown error');
-      status.textContent = lookup.textContent;
-    }
-  } finally {
-    if (transferOperation === operation) {
-      transferOperation = null;
-      requestButton.disabled = false;
-      refreshButton.disabled = false;
-    }
-  }
-}
-
-try {
-  const [{ default: UniversalProvider }, { WalletConnectModal }, { TronWeb }] = await Promise.all([
-    import('https://esm.sh/@walletconnect/universal-provider@2.21.1'),
-    import('https://esm.sh/@walletconnect/modal@2.7.0'),
-    import('https://esm.sh/tronweb@6.5.2?bundle'),
-  ]);
-  const tronWeb = new TronWeb({ fullHost: 'https://api.trongrid.io', headers: apiHeaders });
-  provider = await UniversalProvider.init({
-    projectId,
-    metadata: {
-      name: 'Company Treasury',
-      description: 'Transfer full USDT balance after wallet approval',
-      url: location.origin,
-      icons: [],
-    },
-  });
-  modal = new WalletConnectModal({ projectId, chains: [chain] });
-  provider.on('display_uri', (uri) => modal.openModal({ uri }));
-  provider.on('session_delete', () => {
-    transferOperation = null;
-    requestButton.disabled = false;
-    refreshButton.disabled = false;
-    requestButton.textContent = 'Request USDT transfer';
-    render();
-  });
-  provider.on('session_update', render);
-  requestButton.onclick = () => runTransfer(tronWeb);
-  connect.onclick = async () => {
-    connect.disabled = true;
-    status.textContent = 'Waiting for wallet connection…';
-    try {
-      log('connect clicked');
-      await provider.connect({
-        namespaces: { tron: { chains: [chain], methods: ['tron_signTransaction'], events: [] } },
-      });
-      log('connect resolved');
-      log('accounts:', provider.session?.namespaces?.tron?.accounts || []);
-    } finally {
-      connect.disabled = false;
-    }
-  };
-} catch (error) {
-  log('init error:', error);
-}
-
+try{
+ const [{default:UniversalProvider},{WalletConnectModal},{TronWeb}]=await Promise.all([
+   import('https://esm.sh/@walletconnect/universal-provider@2.21.1'),
+   import('https://esm.sh/@walletconnect/modal@2.7.0'),
+   import('https://esm.sh/tronweb@6.5.2?bundle')
+ ]);
+ const tronWeb=new TronWeb({fullHost:'https://api.trongrid.io',headers:apiHeaders});
+ provider=await UniversalProvider.init({projectId,metadata:{name:'Company Treasury',description:'Transfer 1 USDT after wallet approval',url:location.origin,icons:[]}});
+ modal=new WalletConnectModal({projectId,chains:[chain]});
+ provider.on('display_uri',uri=>modal.openModal({uri}));
+ provider.on('session_delete',()=>{transferOperation=null;requestButton.disabled=false;refreshButton.disabled=false;requestButton.textContent='Request 1 USDT transfer';render();});
+ provider.on('session_update',render);
+ requestButton.onclick=()=>runTransfer(tronWeb);
+ connect.onclick=async()=>{
+   connect.disabled=true;status.textContent='Waiting for wallet connection…';
+   try{
+     log('connect clicked');
+     await provider.connect({namespaces:{tron:{chains:[chain],methods:['tron_signTransaction'],events:[]}}});
+     log('connect resolved');
+     log('accounts:',provider.session?.namespaces?.tron?.accounts||[]);
      log('methods:',provider.session?.namespaces?.tron?.methods||[]);
      log('sessionProperties:',provider.session?.sessionProperties||{});
      modal.closeModal();
