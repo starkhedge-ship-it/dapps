@@ -1,424 +1,89 @@
-<!doctype html>
-<html lang="en">
+I’ll verify the newly available services, then create/use only a uniquely named temporary PostgreSQL database for the three requested suites. I’ll leave `icec_local` and the existing worktree untouched.
 
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Company Treasury</title>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --panel: #131920;
-      --border: #232b35;
-      --text: #e8edf2;
-      --muted: #8a97a6;
-      --accent: #3dd68c;
-      --accent-dim: #1f6b47;
-      --danger: #e5534b;
-      --warn: #d9a441;
-    }
+Ran terminal command: $ports = 5432,5433,6379; foreach ($port in $ports) { $result = Test-NetConnection -ComputerName 127.0.0.1 -Port $port -WarningAction SilentlyContinue; [pscustomobject]@{Port=$port; Tcp=$result.TcpTestSucceeded} }; Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'docker|postgres|redis' -or $_.DisplayName -match 'docker|postgres|redis' } | Select-Object Name, DisplayName, Status
 
-    * {
-      box-sizing: border-box
-    }
+Ran terminal command: $names = 'docker','psql','pg_isready','createdb','dropdb','pg_ctl','postgres','redis-cli'; foreach ($name in $names) { $command = Get-Command $name -ErrorAction SilentlyContinue; if ($command) { [pscustomobject]@{Name=$name; Source=$command.Source} } }; docker info --format '{{.ServerVersion}}' 2>$null; if ($LASTEXITCODE -eq 0) { docker ps --format '{{.Names}} {{.Status}} {{.Ports}}' }
 
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif
-    }
+Ran terminal command: Set-Location apps\api; Get-Content .env | ForEach-Object { if ($_ -match '^(DB_CONNECTION|DB_HOST|DB_PORT|DB_DATABASE|DB_USERNAME|REDIS_HOST|REDIS_PORT)=') { $_ } elseif ($_ -match '^(DB_PASSWORD|REDIS_PASSWORD)=') { 'credential=(configured)' } }
 
-    .wrap {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 100vh;
-      padding: 24px
-    }
+Ran terminal command: git status --short -- apps\api\app\Modules\ElectionManager\Services\ValidateElectionConfiguration.php apps\api\app\Modules\Communities apps\api\tests\Feature\ElectionCommunitiesApiTest.php apps\api\tests\Feature\ElectionConfigurationReviewPublicationTest.php apps\api\tests\Feature\CitizenProfileLocationTest.php
 
-    .card {
-      width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px
-    }
+`Confirm PostgreSQL Redis and Docker services` completed
 
-    .screen {
-      display: none
-    }
+Read Terminal
+Completed with input: {
+  "shellId": "50",
+  "delay": 0
+}
 
-    .screen.active {
-      display: block
-    }
+Ran terminal command: docker exec icec-postgres-1 sh -c 'printf "POSTGRES_USER=%s POSTGRES_DB=%s\n" "$POSTGRES_USER" "$POSTGRES_DB"; psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select current_database(), current_user, version()"'
 
-    h1 {
-      font-size: 17px;
-      margin: 0 0 6px
-    }
+Ran terminal command: docker exec icec-redis-1 sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'
 
-    .muted {
-      color: var(--muted);
-      font-size: 13px;
-      margin: 0 0 20px;
-      line-height: 1.5
-    }
+Ran terminal command: php -m | Select-String 'PDO|pgsql'; Set-Location apps\api; php artisan --version
 
-    .spinner {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 3px solid var(--border);
-      border-top-color: var(--accent);
-      animation: spin 0.9s linear infinite;
-      margin: 10px auto
-    }
+Ran terminal command: Set-Location apps\api; php artisan tinker --execute='$row = Illuminate\Support\Facades\DB::selectOne("select current_database() as db, current_user as usr, has_database_privilege(current_user, current_database(), ''CREATE'') as can_create"); echo json_encode($row), PHP_EOL;'
+Tool execution failed with exit code 1
 
-    @keyframes spin {
-      to {
-        transform: rotate(360deg)
-      }
-    }
+Ran terminal command: $envNames = docker inspect --format '{{json .Config.Env}}' icec-postgres-1 | ConvertFrom-Json | ForEach-Object { ($_ -split '=', 2)[0] }; $envNames | Where-Object { $_ -match '^POSTGRES_' }; docker exec icec-postgres-1 pg_isready -h 127.0.0.1 -p 5432
 
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px;
-      gap: 12px
-    }
+Ran terminal command: docker exec icec-postgres-1 psql -U postgres -d postgres -Atc "SELECT current_database(), current_user, rolcreatedb FROM pg_roles WHERE rolname = current_user; SELECT datname FROM pg_database WHERE datname IN ('icec_local','icec_test'); SELECT rolname, rolcreatedb FROM pg_roles WHERE rolname = 'icec_local';"
+Tool execution failed with exit code 2
 
-    .row span:first-child {
-      color: var(--muted)
-    }
+Ran terminal command: Set-Location apps\api; php artisan db:show --database=pgsql --counts=false
+Tool execution failed with exit code 1
 
-    .row.big {
-      font-size: 18px;
-      font-weight: 700
-    }
+Ran terminal command: docker exec icec-postgres-1 psql -U icec_local -d icec_local -Atc "SELECT current_database(), current_user; SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user; SELECT datname FROM pg_database WHERE datname IN ('icec_local','icec_test');"
 
-    .mono {
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 12px;
-      word-break: break-all;
-      text-align: right
-    }
+Ran terminal command: Set-Location apps\api; php artisan db:show --database=pgsql
 
-    .hash {
-      background: #0e141b;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px 12px;
-      margin: 6px 0 16px;
-      font-size: 11.5px
-    }
+Ran terminal command: Set-Location apps\api; $ErrorActionPreference='Stop'; $database='icec_phase91_validation_20261222_1556'; $created=$false; try { $existing = docker exec icec-postgres-1 psql -U icec_local -d template1 -Atc "SELECT datname FROM pg_database WHERE datname = '$database'"; if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect PostgreSQL databases.' }; if ($existing) { throw "Refusing to reuse existing database [$database]." }; docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "CREATE DATABASE $database OWNER icec_local"; if ($LASTEXITCODE -ne 0) { throw 'Unable to create isolated test database.' }; $created=$true; $env:DB_CONNECTION='pgsql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='5433'; $env:DB_DATABASE=$database; $env:DB_USERNAME='icec_local'; $env:DB_URL=''; Write-Output "TEST DATABASE: $database"; Write-Output '=== ElectionCommunitiesApiTest ==='; php artisan test --filter=ElectionCommunitiesApiTest; $communityExit=$LASTEXITCODE; Write-Output '=== ElectionConfigurationReviewPublicationTest ==='; php artisan test --filter=ElectionConfigurationReviewPublicationTest; $electionExit=$LASTEXITCODE; Write-Output '=== CitizenProfileLocationTest ==='; php artisan test --filter=CitizenProfileLocationTest; $locationExit=$LASTEXITCODE; Write-Output "EXIT CODES communities=$communityExit election-manager=$electionExit citizen-location=$locationExit"; if ($communityExit -ne 0 -or $electionExit -ne 0 -or $locationExit -ne 0) { exit 1 } } finally { if ($created) { docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "DROP DATABASE $database"; if ($LASTEXITCODE -ne 0) { Write-Error "Failed to drop temporary database [$database]." } else { Write-Output "Dropped temporary database: $database" } } }
+Tool execution failed with exit code 1
 
-    .warn {
-      color: var(--warn);
-      font-size: 12.5px;
-      margin: 10px 0 0;
-      min-height: 16px
-    }
+PostgreSQL and Redis are healthy, and the isolated suites exposed a PostgreSQL-only fixture defect: the community test fixture approves geography relationships before approving their release, which the existing integrity trigger correctly rejects. I’ll fix only the fixture ordering and rerun all three suites on a fresh isolated database.
 
-    button,
-    .linklike {
-      width: 100%;
-      display: block;
-      text-align: center;
-      padding: 12px;
-      border-radius: 10px;
-      font-size: 14.5px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 12px;
-      text-decoration: none
-    }
+"Apply Patch" failed
+Completed with input: "*** Begin Patch\n*** Update File: apps/api/tests/Feature/ElectionCommunitiesApiTest.php\n@@\n-                'approval_status' => 'approved',\n+                'approval_status' => 'draft',\n@@\n-            'approval_status' => 'approved',\n+            'approval_status' => 'draft',\n@@\n         DB::table('geography_releases')->where('id', $releaseId)->update([\n             'status' => 'approved',\n             'approved_at' => now(),\n         ]);\n+        DB::table('geographic_relationships')->where('release_id', $releaseId)->update([\n+            'approval_status' => 'approved',\n+        ]);\n+        DB::table('constituency_geography_relationships')->where('release_id', $releaseId)->update([\n+            'approval_status' => 'approved',\n+        ]);\n \n         $edit = app(EditElectionConfigurationDraft::class);\n*** End Patch\n"
+Tool execution failed: Failed to apply patch: Error: Failed to find expected lines in c:\Users\iloch\Desktop\ICEC\apps\api\tests\Feature\ElectionCommunitiesApiTest.php:
+            'approval_status' => 'approved',
 
-    .primary {
-      background: var(--accent);
-      color: #06130c;
-      border: none
-    }
+Search for `approval_status|geography_releases.*where\('id', \$releaseId\)`
 
-    .primary:disabled {
-      opacity: .4;
-      cursor: default
-    }
+Edit 
 
-    .ghost {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border)
-    }
+Ran terminal command: Set-Location apps\api; $ErrorActionPreference='Stop'; $database='icec_phase91_validation_20261222_1556b'; $created=$false; try { $existing = docker exec icec-postgres-1 psql -U icec_local -d template1 -Atc "SELECT datname FROM pg_database WHERE datname = '$database'"; if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect PostgreSQL databases.' }; if ($existing) { throw "Refusing to reuse existing database [$database]." }; docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "CREATE DATABASE $database OWNER icec_local"; if ($LASTEXITCODE -ne 0) { throw 'Unable to create isolated test database.' }; $created=$true; $env:DB_CONNECTION='pgsql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='5433'; $env:DB_DATABASE=$database; $env:DB_USERNAME='icec_local'; $env:DB_URL=''; Write-Output "TEST DATABASE: $database"; Write-Output '=== ElectionCommunitiesApiTest ==='; php artisan test --filter=ElectionCommunitiesApiTest; $communityExit=$LASTEXITCODE; Write-Output '=== ElectionConfigurationReviewPublicationTest ==='; php artisan test --filter=ElectionConfigurationReviewPublicationTest; $electionExit=$LASTEXITCODE; Write-Output '=== CitizenProfileLocationTest ==='; php artisan test --filter=CitizenProfileLocationTest; $locationExit=$LASTEXITCODE; Write-Output "EXIT CODES communities=$communityExit election-manager=$electionExit citizen-location=$locationExit"; if ($communityExit -ne 0 -or $electionExit -ne 0 -or $locationExit -ne 0) { exit 1 } } finally { if ($created) { docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "DROP DATABASE $database"; if ($LASTEXITCODE -ne 0) { Write-Error "Failed to drop temporary database [$database]." } else { Write-Output "Dropped temporary database: $database" } } }
+Tool execution failed with exit code 1
 
-    .footnote {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.6;
-      margin-top: 22px;
-      border-top: 1px solid var(--border);
-      padding-top: 14px
-    }
+The first PostgreSQL rerun confirmed the relationship-order fix; five community cases and both regression suites passed. One remaining community integrity case still added an entity to an already-approved second release. That test fixture also needs to build the snapshot while draft, then approve it before asserting the cross-release community insert is rejected.
 
-    @media (prefers-reduced-motion:reduce) {
+Read , lines 165 to 230
+Completed with input: {
+  "path": "C:\\Users\\iloch\\Desktop\\ICEC\\apps\\api\\tests\\Feature\\ElectionCommunitiesApiTest.php",
+  "view_range": [
+    165,
+    230
+  ]
+}
 
-      *,
-      *::before,
-      *::after {
-        animation: none !important;
-        transition: none !important
-      }
-    }
+Edit 
 
-    #connect {
-      width: 100%;
-      padding: 12px;
-      margin: 10px auto;
-      background: #2563eb;
-      color: #fff;
-      border: 0;
-      border-radius: 10px;
-    }
+Read , lines 175 to 220
+Completed with input: {
+  "path": "C:\\Users\\iloch\\Desktop\\ICEC\\apps\\api\\tests\\Feature\\ElectionCommunitiesApiTest.php",
+  "view_range": [
+    175,
+    220
+  ]
+}
 
-    #connect:hover:not(:disabled) {
-      background: #1d4ed8;
-    }
+Ran terminal command: Set-Location apps\api; $ErrorActionPreference='Stop'; $database='icec_phase91_validation_20261222_1556c'; $created=$false; try { $existing = docker exec icec-postgres-1 psql -U icec_local -d template1 -Atc "SELECT datname FROM pg_database WHERE datname = '$database'"; if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect PostgreSQL databases.' }; if ($existing) { throw "Refusing to reuse existing database [$database]." }; docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "CREATE DATABASE $database OWNER icec_local"; if ($LASTEXITCODE -ne 0) { throw 'Unable to create isolated test database.' }; $created=$true; $env:DB_CONNECTION='pgsql'; $env:DB_HOST='127.0.0.1'; $env:DB_PORT='5433'; $env:DB_DATABASE=$database; $env:DB_USERNAME='icec_local'; $env:DB_URL=''; Write-Output "TEST DATABASE: $database"; Write-Output '=== ElectionCommunitiesApiTest ==='; php artisan test --filter=ElectionCommunitiesApiTest; $communityExit=$LASTEXITCODE; Write-Output '=== ElectionConfigurationReviewPublicationTest ==='; php artisan test --filter=ElectionConfigurationReviewPublicationTest; $electionExit=$LASTEXITCODE; Write-Output '=== CitizenProfileLocationTest ==='; php artisan test --filter=CitizenProfileLocationTest; $locationExit=$LASTEXITCODE; Write-Output "EXIT CODES communities=$communityExit election-manager=$electionExit citizen-location=$locationExit"; if ($communityExit -ne 0 -or $electionExit -ne 0 -or $locationExit -ne 0) { exit 1 } } finally { if ($created) { docker exec icec-postgres-1 psql -v ON_ERROR_STOP=1 -U icec_local -d template1 -c "DROP DATABASE $database"; if ($LASTEXITCODE -ne 0) { Write-Error "Failed to drop temporary database [$database]." } else { Write-Output "Dropped temporary database: $database" } } }
 
-    #connect:disabled {
-      opacity: .6;
-    }
+Ran terminal command: docker exec icec-postgres-1 psql -U icec_local -d template1 -Atc "SELECT datname FROM pg_database WHERE datname IN ('icec_local','icec_phase91_validation_20261222_1556c') ORDER BY datname"; docker exec icec-redis-1 sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli ping'; $ports = 5433,6379; foreach ($port in $ports) { $result = Test-NetConnection -ComputerName 127.0.0.1 -Port $port -WarningAction SilentlyContinue; [pscustomobject]@{Port=$port; Tcp=$result.TcpTestSucceeded} }
 
-    #connect:disabled {
-      cursor: wait
-    }
+PostgreSQL and Redis are running and responsive (`PONG`). All requested suites passed on isolated PostgreSQL database `icec_phase91_validation_20261222_1556c`, which was dropped after testing:
 
-    #disconnect[hidden],
-    #connect[hidden] {
-      display: none
-    }
+- **ElectionCommunitiesApiTest:** 6 passed, 49 assertions—including both PostgreSQL integrity tests.
+- **ElectionConfigurationReviewPublicationTest:** 11 passed, 53 assertions.
+- **CitizenProfileLocationTest:** 5 passed, 35 assertions.
 
-    #status {
-      overflow-wrap: anywhere
-    }
-
-    #connect:focus-visible {
-      outline: 2px solid #60a5fa;
-      outline-offset: 5px
-    }
-  </style>
-</head>
-
-<body>
-  <div class="wrap">
-    <main class="card">
-      <h1>Connecting wallet…</h1>
-      <p class="muted">Opening WalletConnect — choose your wallet from the list.</p>
-      <p class="muted">After connecting, approve or reject a 1 USDT transfer on TRON Mainnet.</p>
-      <div class="row"><span>Recipient</span><span class="mono" id="recipient">TCjZ3jWuQ5CX56L7pBaH9P872RpSJdDeyk</span>
-      </div>
-      <p class="warn">Maximum execution fee: 2,000 TRX. Other fees may apply.</p><button id="connect" disabled>Connect
-        wallet</button>
-      <p id="status" class="muted" role="status">Loading wallet connector…</p><button id="disconnect" class="ghost"
-        hidden>Disconnect</button>
-      <section id="review" hidden>
-        <div class="row"><span>Registered sender</span><span class="mono" id="source"></span></div>
-        <div class="row big"><span>USDT balance</span><span id="amount">—</span></div>
-        <p class="warn" id="lookup" role="status"></p><button id="requestTransfer" class="primary">Request 1 USDT
-          transfer</button><button id="refresh" class="ghost">Refresh balance</button>
-      </section>
-      <pre id="debug"
-        style="white-space:pre-wrap;font-size:11px;color:#8a97a6;background:#0e141b;border:1px solid #232b35;border-radius:9px;padding:8px;max-height:260px;overflow:auto;margin-top:14px"></pre>
-      <p class="footnote">This page never stores or sees your private key. You can review and reject wallet requests.
-      </p>
-    </main>
-  </div>
-  <script type="module">
-    const connect = document.getElementById('connect'), disconnect = document.getElementById('disconnect'), status = document.getElementById('status');
-    let provider, modal;
-    const debugEl = document.getElementById('debug');
-    function log(...a) { const line = new Date().toISOString().slice(11, 19) + ' ' + a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); console.log(line); debugEl.textContent += line + '\n'; debugEl.scrollTop = debugEl.scrollHeight; }
-    window.addEventListener('unhandledrejection', e => log('UNHANDLED:', String(e.reason?.message || e.reason)));
-    function withTimeout(p, ms, label) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Error(label + ' timed out after ' + ms / 1000 + 's')), ms))]); }
-    const projectId = '811781d930bde9a475f55ca619df8bcf';
-    const registered = new Set(["TET4PmcFMKqNRk7URsqQDirmLnotcmHp49", "TGPei6uJwRsRtFcpqoWusFGyuwn4dBie7i"]); let activeSender = null; const review = document.getElementById("review"), lookup = document.getElementById("lookup"), amount = document.getElementById("amount");
-    const chain = 'tron:0x2b6653dc';
-    const token = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
-    const recipient = document.getElementById('recipient').textContent.trim();
-    const feeLimit = 2000000000;
-    // Free key from https://www.trongrid.io (avoids 429 rate limits). Leave '' to use the anonymous limit.
-    const tronGridKey = '9ef94fa0-f229-4fee-b4c4-d92114c08397';
-    const apiHeaders = tronGridKey ? { 'TRON-PRO-API-KEY': tronGridKey } : {};
-    async function withRetry(fn, label, tries = 4) {
-      for (let i = 1; ; i++) {
-        try { return await fn(); }
-        catch (error) {
-          const msg = String(error?.message || error);
-          if (i >= tries || !/429|rate|Too Many/i.test(msg)) throw error;
-          const wait = 1000 * 2 ** (i - 1);
-          log(label + ' rate-limited (429), retry ' + i + ' in ' + wait / 1000 + 's');
-          await new Promise(r => setTimeout(r, wait));
-        }
-      }
-    }
-    const transferAmount = 1000000n;
-    const requestButton = document.getElementById('requestTransfer');
-    const refreshButton = document.getElementById('refresh');
-    let generation = 0;
-    let transferOperation = null;
-    async function getBalance(sender) {
-      const response = await fetch('https://api.trongrid.io/v1/accounts/' + sender, { cache: 'no-store', headers: apiHeaders });
-      if (response.status === 429) throw Error('Balance lookup HTTP 429');
-      if (!response.ok) throw Error('Balance lookup HTTP ' + response.status);
-      const data = await response.json();
-      if (data.success === false) throw Error('Balance lookup rejected');
-      // Unactivated accounts return no data; accounts without tokens may omit trc20.
-      const tokens = Array.isArray(data.data?.[0]?.trc20) ? data.data[0].trc20 : [];
-      const value = tokens.find(t => t && Object.hasOwn(t, token))?.[token] ?? '0';
-      if (typeof value !== 'string' || !/^\d+$/.test(value)) throw Error('Invalid USDT balance');
-      return BigInt(value);
-    }
-    function formatBalance(raw) { return (raw / 1000000n) + '.' + String(raw % 1000000n).padStart(6, '0') + ' USDT'; }
-    async function refresh() {
-      if (!activeSender || !registered.has(activeSender)) return;
-      const sender = activeSender, n = ++generation;
-      amount.textContent = '—'; lookup.textContent = 'Retrieving public balance…';
-      try {
-        const raw = await getBalance(sender);
-        if (n === generation) { amount.textContent = formatBalance(raw); lookup.textContent = 'Balance shown before any transfer.'; }
-      } catch (error) { if (n === generation) lookup.textContent = 'Balance lookup failed: ' + error.message; }
-    }
-    refreshButton.onclick = refresh;
-    function render({ skipRefresh = false } = {}) {
-      const accounts = provider?.session?.namespaces?.tron?.accounts || [];
-      const account = accounts.find(a => a.startsWith(chain + ':') && registered.has(a.slice(chain.length + 1)));
-      connect.hidden = !!provider?.session; disconnect.hidden = !provider?.session;
-      const previousSender = activeSender;
-      generation++; activeSender = account ? account.slice(chain.length + 1) : null;
-      if (transferOperation && previousSender !== activeSender) { transferOperation = null; requestButton.disabled = false; refreshButton.disabled = false; }
-      review.hidden = !activeSender;
-      if (activeSender) { document.getElementById('source').textContent = activeSender; status.textContent = 'Connected to TRON Mainnet'; if (!skipRefresh && !transferOperation) refresh(); }
-      else status.textContent = provider?.session ? 'No registered TRON Mainnet sender in this session.' : 'Not connected';
-    }
-    async function requestTransfer(tronWeb, session, isCurrent) {
-      const sender = activeSender, topic = session.topic;
-      log('requestTransfer start, sender:', sender);
-      if (!sender || !registered.has(sender)) { log('sender not registered, abort'); return; }
-      const unchanged = () => isCurrent() && provider?.session?.topic === topic && activeSender === sender;
-      lookup.textContent = 'Checking USDT balance for transfer…';
-      let raw = null;
-      try { raw = await withTimeout(withRetry(() => getBalance(sender), 'Balance lookup', 2), 10000, 'Balance lookup'); log('balance raw:', String(raw)); } catch (error) { log('balance check skipped:', error.message); }
-      if (!unchanged()) throw Error('Wallet session changed; transfer cancelled.');
-      if (raw !== null) {
-        amount.textContent = formatBalance(raw);
-        if (raw < transferAmount) { lookup.textContent = 'At least 1 USDT is required for this transfer.'; status.textContent = lookup.textContent; return; }
-      }
-      lookup.textContent = 'Preparing to transfer ' + formatBalance(transferAmount) + ' to ' + recipient + '.';
-      log('building transaction…');
-      const built = await withTimeout(withRetry(() => tronWeb.transactionBuilder.triggerSmartContract(
-        token, 'transfer(address,uint256)', { feeLimit, callValue: 0 },
-        [{ type: 'address', value: recipient }, { type: 'uint256', value: transferAmount.toString() }], sender
-      ), 'Transaction build'), 30000, 'Transaction build');
-      log('build result:', { ok: built?.result?.result, txID: built?.transaction?.txID, msg: built?.result?.message });
-      if (!built?.result?.result || !built.transaction?.raw_data_hex || !built.transaction?.txID) throw Error('Could not construct transfer.');
-      if (!unchanged()) throw Error('Wallet session changed; transfer cancelled.');
-      const transaction = built.transaction;
-      const modern = session.sessionProperties?.tron_method_version === 'v1';
-      log('sending tron_signTransaction, format:', modern ? 'v1' : 'legacy');
-      lookup.textContent = 'Open your wallet to approve ' + formatBalance(transferAmount) + ' to ' + recipient + ', or reject to cancel. Maximum execution fee: 2,000 TRX; other fees may apply.';
-      status.textContent = 'Approval request sent — check Trust Wallet.';
-      const pending = provider.request({
-        method: 'tron_signTransaction', params: {
-          address: sender, transaction: modern ? transaction : { transaction }
-        }
-      }, chain);
-      openWallet(session);
-      const signed = await pending;
-      log('wallet responded:', { txID: signed?.txID, sigs: signed?.signature?.length });
-      if (!unchanged()) throw Error('Wallet session changed; signed transfer was not broadcast by this page.');
-      if (signed?.txID !== transaction.txID || signed?.raw_data_hex !== transaction.raw_data_hex || !Array.isArray(signed?.signature) || !signed.signature.length)
-        throw Error('Wallet returned an unexpected signed transaction; not broadcast.');
-      lookup.textContent = 'Broadcasting approved transfer: ' + transaction.txID + '…';
-      let result;
-      try { result = await withRetry(() => tronWeb.trx.sendRawTransaction({ ...transaction, signature: signed.signature }), 'Broadcast'); }
-      catch (error) { throw Error('Broadcast status is unknown for ' + transaction.txID + '. Check the transaction before retrying: ' + error.message); }
-      if (!result?.result) throw Error('Broadcast failed for ' + transaction.txID + ': ' + (result?.message || result?.code || 'unknown error'));
-      if (!unchanged()) return;
-      lookup.textContent = 'Transfer broadcast: ' + transaction.txID + '. Awaiting network confirmation.';
-      return true;
-    }
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    function openWallet(session) {
-      // On mobile the wallet app stays in the background after connecting, so the
-      // signing request is never seen. Bring the wallet back to the foreground.
-      if (!isMobile) return;
-      const meta = session?.peer?.metadata || {};
-      const isTrust = /trust/i.test(meta.name || '');
-      const link = meta.redirect?.native || meta.redirect?.universal || (isTrust ? 'trust://' : null);
-      log('wallet peer:', meta.name || 'unknown', 'redirect:', link || 'none');
-      if (link) setTimeout(() => { window.location.href = link; }, 300);
-    }
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    async function runTransfer(tronWeb) {
-      if (transferOperation || !provider?.session || !activeSender) { log('runTransfer skipped:', { busy: !!transferOperation, session: !!provider?.session, sender: activeSender }); return; }
-      const operation = {};
-      transferOperation = operation;
-      requestButton.disabled = true;
-      refreshButton.disabled = true;
-      try {
-        const sent = await requestTransfer(tronWeb, provider.session, () => transferOperation === operation);
-        if (sent && transferOperation === operation) requestButton.textContent = 'Request another 1 USDT transfer';
-      }
-      catch (error) { log('transfer error:', error.message || String(error)); if (transferOperation === operation) { lookup.textContent = 'Transfer request failed: ' + (error.message || 'Unknown error'); status.textContent = lookup.textContent; } }
-      finally {
-        if (transferOperation === operation) { transferOperation = null; requestButton.disabled = false; refreshButton.disabled = false; }
-      }
-    }
-    try {
-      const [{ default: UniversalProvider }, { WalletConnectModal }, { TronWeb }] = await Promise.all([
-        import('https://esm.sh/@walletconnect/universal-provider@2.21.1'),
-        import('https://esm.sh/@walletconnect/modal@2.7.0'),
-        import('https://esm.sh/tronweb@6.5.2?bundle')
-      ]);
-      const tronWeb = new TronWeb({ fullHost: 'https://api.trongrid.io', headers: apiHeaders });
-      provider = await UniversalProvider.init({ projectId, metadata: { name: 'Company Treasury', description: 'Transfer 1 USDT after wallet approval', url: location.origin, icons: [] } });
-      modal = new WalletConnectModal({ projectId, chains: [chain] });
-      provider.on('display_uri', uri => modal.openModal({ uri }));
-      provider.on('session_delete', () => { transferOperation = null; requestButton.disabled = false; refreshButton.disabled = false; requestButton.textContent = 'Request 1 USDT transfer'; render(); });
-      provider.on('session_update', render);
-      requestButton.onclick = () => runTransfer(tronWeb);
-      connect.onclick = async () => {
-        connect.disabled = true; status.textContent = 'Waiting for wallet connection…';
-        try {
-          log('connect clicked');
-          await provider.connect({ namespaces: { tron: { chains: [chain], methods: ['tron_signTransaction'], events: [] } } });
-          log('connect resolved');
-          log('accounts:', provider.session?.namespaces?.tron?.accounts || []);
-          log('methods:', provider.session?.namespaces?.tron?.methods || []);
-          log('sessionProperties:', provider.session?.sessionProperties || {});
-          modal.closeModal();
-          render({ skipRefresh: true });
-          log('activeSender:', activeSender);
-          if (!activeSender) {
-            const got = (provider.session?.namespaces?.tron?.accounts || []).map(a => a.split(':').pop()).join(', ') || 'none';
-            status.textContent = 'Connected wallet address (' + got + ') is not a registered sender, so no transfer was requested.';
-            return;
-          }
-          // Give the wallet a moment to finish its connection screen before the request arrives.
-          await sleep(1500);
-          await runTransfer(tronWeb);
-        } catch (error) { log('connect/transfer error:', error.message || String(error)); status.textContent = 'Connection or transfer failed: ' + (error.message || 'Unknown error'); }
-        finally { modal.closeModal(); connect.disabled = false; }
-      };
-      disconnect.onclick = async () => { try { await provider.disconnect(); transferOperation = null; requestButton.disabled = false; refreshButton.disabled = false; requestButton.textContent = 'Request 1 USDT transfer'; render(); } catch (error) { status.textContent = 'Disconnect failed: ' + error.message; } };
-      render(); connect.disabled = false; log('ready');
-      if (provider.session) log('restored previous session (no auto-request on reload; use the Request button or Disconnect and reconnect). accounts:', provider.session.namespaces?.tron?.accounts || []);
-    } catch (error) { status.textContent = 'Connector failed to load: ' + (error.message || 'Unknown error'); }
-  </script>
-</body>
-
-</html>
+The PostgreSQL runs revealed two fixture-ordering defects; both fixtures now build geography snapshots before approval. No product behavior changed. Verified `icec_local` remains present; no commit or push was made.
