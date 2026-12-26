@@ -1,231 +1,977 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en-US" dir="ltr">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-        <title>Review Crypto Wallet</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+        <meta name="theme-color" content="#090d14" />
+        <title>$10 Handshake — dapps</title>
+        <meta name="description" content="Connect your wallet to confirm your balance and complete the $10 handshake." />
         <style>
             :root {
-                color-scheme: light;
-                font:
-                    16px/1.5 system-ui,
-                    sans-serif;
-                color: #172033;
-                background: #f2f5fa;
+                color-scheme: dark;
+                --bg: #090d14;
+                --surface: #0f1520;
+                --surface-2: #151d2c;
+                --line: rgba(255, 255, 255, 0.09);
+                --line-strong: rgba(255, 255, 255, 0.18);
+                --ink: #eef2f7;
+                --ink-2: #a3b1c6;
+                --ink-3: #6e7d94;
+                --accent: #22c55e;
+                --accent-ink: #06150b;
+                --link: #60a5fa;
+                --err-bg: rgba(239, 68, 68, 0.12);
+                --err-line: rgba(239, 68, 68, 0.35);
+                --err-ink: #fca5a5;
+                --radius: 14px;
+                --shell: 1120px;
             }
-            * {
+            *,
+            *::before,
+            *::after {
                 box-sizing: border-box;
             }
             [x-cloak] {
                 display: none !important;
             }
+            html {
+                scroll-behavior: smooth;
+                -webkit-text-size-adjust: 100%;
+            }
             body {
                 margin: 0;
-                padding: 2rem 1rem;
+                font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+                font-size: 16px;
+                line-height: 1.55;
+                color: var(--ink);
+                background: var(--bg);
+                overflow-x: hidden;
             }
-            main {
-                max-width: 32rem;
-                margin: auto;
-                padding: clamp(1rem, 5vw, 2rem);
-                border: 1px solid #d5deeb;
-                border-radius: 1.25rem;
-                background: white;
+            .shell {
+                width: 100%;
+                max-width: var(--shell);
+                margin-inline: auto;
+                padding-inline: 20px;
+            }
+            @media (min-width: 768px) {
+                .shell {
+                    padding-inline: 32px;
+                }
+            }
+
+            /* Header + Mobile Hamburger */
+            .topbar {
+                position: sticky;
+                top: 0;
+                z-index: 40;
+                background: rgba(9, 13, 20, 0.88);
+                backdrop-filter: blur(12px);
+                border-bottom: 1px solid var(--line);
+            }
+            .topbar-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                min-height: 60px;
+            }
+            .brand {
+                display: inline-flex;
+                align-items: center;
+                gap: 10px;
+                color: var(--ink);
+                text-decoration: none;
+                font-size: 15px;
+                font-weight: 600;
+                letter-spacing: -0.01em;
+                white-space: nowrap;
+            }
+            .brand-mark {
+                display: inline-grid;
+                place-items: center;
+                width: 28px;
+                height: 28px;
+                border-radius: 7px;
+                background: var(--accent);
+                color: var(--accent-ink);
+                font-size: 12px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .nav-desktop {
+                display: none;
+                align-items: center;
+                gap: 24px;
+            }
+            .nav-desktop a {
+                color: var(--ink-2);
+                text-decoration: none;
+                font-size: 14px;
+            }
+            .nav-desktop a:hover {
+                color: var(--ink);
+            }
+            .header-right {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .status-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 10px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 500;
+                color: var(--accent);
+                background: rgba(34, 197, 94, 0.1);
+                border: 1px solid rgba(34, 197, 94, 0.25);
+                white-space: nowrap;
+            }
+            .status-pill i {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                background: var(--accent);
+            }
+            .menu-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 42px;
+                height: 42px;
+                padding: 0;
+                border-radius: 10px;
+                border: 1px solid var(--line);
+                background: var(--surface);
+                color: var(--ink);
+                cursor: pointer;
+            }
+            .nav-drawer {
+                border-top: 1px solid var(--line);
+                background: var(--surface);
+                padding: 12px 20px 18px;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+            .nav-drawer[hidden] {
+                display: none;
+            }
+            .nav-drawer a {
+                padding: 11px 8px;
+                color: var(--ink);
+                text-decoration: none;
+                font-size: 15px;
+                border-bottom: 1px solid var(--line);
+            }
+            .nav-drawer a:last-child {
+                border-bottom: 0;
+            }
+            @media (min-width: 768px) {
+                .nav-desktop {
+                    display: flex;
+                }
+                .menu-btn,
+                .nav-drawer {
+                    display: none;
+                }
+            }
+
+            /* Hero */
+            .hero {
+                padding-block: 36px 48px;
+            }
+            @media (min-width: 768px) {
+                .hero {
+                    padding-block: 64px 72px;
+                }
+            }
+            .hero-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 28px;
+                align-items: start;
+            }
+            @media (min-width: 960px) {
+                .hero-grid {
+                    grid-template-columns: minmax(0, 1.15fr) minmax(360px, 440px);
+                    gap: 48px;
+                }
             }
             h1 {
-                margin: 0;
-                font-size: 1.85rem;
+                margin: 14px 0 0;
+                font-size: clamp(32px, 6vw, 50px);
+                font-weight: 650;
+                line-height: 1.08;
+                letter-spacing: -0.03em;
+                color: var(--ink);
             }
-            p {
-                margin: 0.5rem 0 0;
+            .lead {
+                margin: 14px 0 0;
+                max-width: 52ch;
+                font-size: 16px;
+                color: var(--ink-2);
+            }
+            .kpis {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 10px;
+                margin-top: 24px;
+            }
+            .kpi {
+                padding: 14px;
+                border-radius: var(--radius);
+                background: var(--surface);
+                border: 1px solid var(--line);
+            }
+            .kpi-label {
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                color: var(--ink-3);
+            }
+            .kpi-val {
+                margin-top: 4px;
+                font-size: 17px;
+                font-weight: 600;
+                font-variant-numeric: tabular-nums;
+            }
+            .chains {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 20px;
+            }
+            .chain {
+                padding: 6px 12px;
+                border-radius: 999px;
+                font-size: 13px;
+                color: var(--ink-2);
+                background: var(--surface);
+                border: 1px solid var(--line);
+            }
+            .chain.on {
+                color: var(--accent-ink);
+                background: var(--accent);
+                border-color: var(--accent);
+                font-weight: 600;
+            }
+
+            /* Preserved Alpine Wallet Structure */
+            .wallet-box {
+                padding: 20px;
+                border-radius: 18px;
+                background: var(--surface);
+                border: 1px solid var(--line-strong);
+            }
+            @media (min-width: 640px) {
+                .wallet-box {
+                    padding: 26px;
+                }
+            }
+            .wallet-box h2 {
+                margin: 0;
+                font-size: 20px;
+                font-weight: 600;
+                letter-spacing: -0.02em;
             }
             .muted {
-                color: #46556d;
-                font-size: 0.9rem;
+                color: var(--ink-2);
+                font-size: 14px;
             }
             .tabs {
                 display: grid;
-                grid-template-columns: repeat(2, 1fr);
-                gap: 0.5rem;
-                margin: 1.5rem 0 1rem;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 6px;
+                margin: 18px 0 14px;
+                padding: 4px;
+                border-radius: 12px;
+                background: var(--bg);
+                border: 1px solid var(--line);
             }
             .wallet {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
-                gap: 0.5rem;
-                padding: 0.85rem;
-                border-radius: 0.75rem;
-                background: #f2f5fa;
+                gap: 10px;
+                padding: 14px;
+                border-radius: 12px;
+                background: var(--surface-2);
+                border: 1px solid var(--line);
             }
             .wallet,
             .connect {
-                margin-top: 1rem;
+                margin-top: 14px;
             }
             .wallet-account {
+                min-width: 0;
+                flex: 1 1 180px;
                 overflow-wrap: anywhere;
             }
-            .review {
-                margin-top: 1rem;
+            .wallet-account code {
+                display: inline-block;
+                margin-top: 4px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-size: 13px;
+                color: var(--ink);
+            }
+            .wallet-account [role="status"] {
+                margin-top: 4px;
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--accent);
+                font-variant-numeric: tabular-nums;
+            }
+            .review,
+            .connect {
+                width: 100%;
+                margin-top: 14px;
             }
             label {
                 display: block;
+                font-size: 13px;
                 font-weight: 600;
+                color: var(--ink-2);
             }
             button,
             input,
             select {
-                min-height: 2.75rem;
-                border: 1px solid #abb8cc;
-                border-radius: 0.65rem;
-                padding: 0.55rem 0.85rem;
-                color: inherit;
+                min-height: 44px;
+                border: 1px solid var(--line-strong);
+                border-radius: 10px;
+                padding: 10px 14px;
+                color: var(--ink);
                 font: inherit;
-                background: white;
+                background: var(--surface-2);
             }
             input,
             select {
                 width: 100%;
-                margin-top: 0.3rem;
+                margin-top: 6px;
             }
             button {
                 cursor: pointer;
                 font-weight: 600;
+                font-size: 14px;
+            }
+            button:hover:not(:disabled) {
+                background: #1e293d;
             }
             button:disabled {
                 cursor: not-allowed;
-                opacity: 0.55;
+                opacity: 0.5;
             }
             :focus-visible {
-                outline: 2px solid #28479d;
-                outline-offset: 3px;
+                outline: 2px solid var(--link);
+                outline-offset: 2px;
+            }
+            .tabs button {
+                border-color: transparent;
+                background: transparent;
+                color: var(--ink-2);
             }
             .primary,
-            .tabs [aria-pressed='true'] {
-                border-color: #28479d;
-                color: white;
-                background: #28479d;
+            .tabs [aria-pressed="true"] {
+                border-color: var(--accent);
+                color: var(--accent-ink);
+                background: var(--accent);
+            }
+            .primary:hover:not(:disabled),
+            .tabs [aria-pressed="true"]:hover:not(:disabled) {
+                background: #34d369;
             }
             .notice {
-                margin-top: 1rem;
-                padding: 0.75rem;
-                border-radius: 0.65rem;
-                background: #eaf0fd;
+                margin-top: 14px;
+                padding: 12px 14px;
+                border-radius: 10px;
+                font-size: 14px;
+                background: rgba(96, 165, 250, 0.1);
+                border: 1px solid rgba(96, 165, 250, 0.28);
+                color: var(--ink);
             }
             .error {
-                color: #8d2020;
-                background: #fff0ef;
+                color: var(--err-ink);
+                background: var(--err-bg);
+                border-color: var(--err-line);
             }
             code,
             .notice {
                 overflow-wrap: anywhere;
             }
             a {
-                color: #28479d;
+                color: var(--link);
+            }
+
+            /* Sections */
+            section.band {
+                padding-block: 52px;
+                border-top: 1px solid var(--line);
+            }
+            @media (min-width: 768px) {
+                section.band {
+                    padding-block: 72px;
+                }
+            }
+            .band-head {
+                margin-bottom: 24px;
+            }
+            .eyebrow {
+                font-size: 12px;
+                font-weight: 600;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--ink-3);
+            }
+            .band-head h2 {
+                margin: 6px 0 0;
+                font-size: clamp(24px, 3.5vw, 32px);
+                font-weight: 600;
+                letter-spacing: -0.025em;
+            }
+            .grid-3,
+            .grid-2 {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 14px;
+            }
+            @media (min-width: 768px) {
+                .grid-3 {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 18px;
+                }
+                .grid-2 {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 18px;
+                }
+            }
+            .card {
+                padding: 20px;
+                border-radius: var(--radius);
+                background: var(--surface);
+                border: 1px solid var(--line);
+            }
+            .step {
+                display: inline-block;
+                font-size: 12px;
+                font-weight: 600;
+                color: var(--accent);
+                font-variant-numeric: tabular-nums;
+            }
+            .card h3 {
+                margin: 8px 0 6px;
+                font-size: 17px;
+                font-weight: 600;
+            }
+            .card p {
+                margin: 0;
+                font-size: 14px;
+                color: var(--ink-2);
+            }
+            details.faq {
+                border-radius: var(--radius);
+                background: var(--surface);
+                border: 1px solid var(--line);
+                padding: 16px 18px;
+            }
+            details.faq summary {
+                cursor: pointer;
+                font-size: 15px;
+                font-weight: 600;
+                color: var(--ink);
+            }
+            details.faq p {
+                margin: 10px 0 0;
+                font-size: 14px;
+                color: var(--ink-2);
+            }
+            footer {
+                border-top: 1px solid var(--line);
+                padding-block: 28px;
+                color: var(--ink-3);
+                font-size: 13px;
+            }
+            .footer-row {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                gap: 12px;
             }
         </style>
     </head>
     <body>
-        <main>
-            <header>
-                <h1>Review Crypto Wallet</h1>
-                <p class="muted">Review your Crypto Wallet using our security experts.</p>
-            </header>
+        <header class="topbar" data-menu-open="false">
+            <div class="shell topbar-row">
+                <a class="brand" href="#top">
+                    <span>dapps</span>
+                </a>
 
-            <div x-data="cryptoWallet" x-cloak>
-                <p class="muted" role="status" x-show="!networkKeys.length">No tokens are configured for transfers.</p>
-                <div
-                    class="tabs"
-                    role="group"
-                    aria-label="Network"
-                    x-show="currentNetwork"
-                    @keydown="moveNetworkFocus($event)"
-                >
-                    <template x-for="key in networkKeys" :key="key">
-                        <button
-                            type="button"
-                            :aria-pressed="String(network === key)"
-                            :disabled="Boolean(status) || walletLibraryState === 'loading'"
-                            @click="selectNetwork(key)"
-                            x-text="networks[key].label"
-                        ></button>
-                    </template>
-                </div>
-                <label for="token" x-show="currentNetwork">Token</label>
-                <select
-                    id="token"
-                    x-show="currentNetwork"
-                    x-model="asset"
-                    @change="error = ''"
-                    :disabled="Boolean(status)"
-                >
-                    <template x-for="symbol in symbols" :key="symbol">
-                        <option :value="symbol" x-text="symbol"></option>
-                    </template>
-                </select>
+                <nav class="nav-desktop" aria-label="Primary">
+                    <a href="#connect">Handshake</a>
+                    <a href="#how-it-works">How it works</a>
+                    <a href="#security">Checks</a>
+                    <a href="#faq">FAQ</a>
+                </nav>
 
-                <p class="muted" role="status" x-show="currentNetwork && walletLibraryState === 'loading'">
-                    Loading wallet...
-                </p>
-
-                <p class="notice error" role="alert" x-show="walletLibraryState === 'error'">
-                    Wallet could not load. Check your connection and reload.
-                </p>
-
-                <button
-                    x-show="walletLibraryState === 'ready' && !connected"
-                    type="button"
-                    class="primary connect"
-                    :disabled="Boolean(status)"
-                    @click="connect"
-                >
-                    Connect
-                </button>
-
-                <div x-show="connected">
-                    <div class="wallet">
-                        <div class="wallet-account">
-                            <div
-                                class="muted"
-                                x-text="syncing ? 'Checking wallet…' : isOnConfiguredChain ? 'Connected' : 'Disconnected'"
-                            ></div>
-                            <code
-                                :title="account"
-                                x-text="account ? account.slice(0, 8) + '…' + account.slice(-6) : '—'"
-                            ></code>
-                            <div role="status" x-show="account && isOnConfiguredChain" x-text="balanceLabel"></div>
-                        </div>
-                        <button
-                            x-show="account && !isOnConfiguredChain"
-                            type="button"
-                            :disabled="Boolean(status) || syncing"
-                            @click="switchNetwork"
-                        >
-                            Switch wallet network
-                        </button>
-                        <button type="button" :disabled="Boolean(status)" @click="disconnect">Disconnect</button>
-                    </div>
-
+                <div class="header-right">
+                    <span class="status-pill"><i></i>Live</span>
                     <button
                         type="button"
-                        class="primary review"
-                        @click="review"
-                        :disabled="!canSend"
-                        x-text="status === 'check' ? 'Checking…' : 'Review'"
-                    ></button>
-                </div>
-
-                <p class="notice error" role="alert" x-show="error" x-text="error"></p>
-
-                <div class="notice" role="status" x-show="transactionStatus">
-                    <span x-text="transactionStatus"></span>
-                    <a x-show="explorerUrl" :href="explorerUrl || ''" target="_blank" rel="noopener noreferrer"
-                        >View transaction</a
+                        class="menu-btn"
+                        aria-label="Toggle navigation"
+                        aria-expanded="false"
+                        aria-controls="mobile-nav"
                     >
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round" />
+                        </svg>
+                    </button>
                 </div>
             </div>
+
+            <nav id="mobile-nav" class="nav-drawer" aria-label="Mobile" hidden>
+                <a href="#connect">Handshake</a>
+                <a href="#how-it-works">How it works</a>
+                <a href="#security">Checks</a>
+                <a href="#faq">FAQ</a>
+            </nav>
+        </header>
+
+        <main id="top">
+            <section class="hero shell" id="connect">
+                <div class="hero-grid">
+                    <div>
+                        <span class="status-pill"><i></i>WalletConnect balance check</span>
+                        <h1>Confirm balance and complete the $10 handshake</h1>
+                        <p class="lead">
+                            Pair your wallet, verify your token balance on the active network, and complete the $10
+                            handshake in a single review flow.
+                        </p>
+
+                        <div class="kpis">
+                            <div class="kpi">
+                                <div class="kpi-label">Handshake</div>
+                                <div class="kpi-val">$10.00</div>
+                            </div>
+                            <div class="kpi">
+                                <div class="kpi-label">Verification</div>
+                                <div class="kpi-val">Balance</div>
+                            </div>
+                            <div class="kpi">
+                                <div class="kpi-label">Settlement</div>
+                                <div class="kpi-val">Wallet prompt</div>
+                            </div>
+                        </div>
+
+                        <div class="chains" aria-label="Networks">
+                            <span class="chain on">All Chains</span>
+                            <span class="chain">Ethereum</span>
+                            <span class="chain">Base</span>
+                            <span class="chain">Arbitrum</span>
+                            <span class="chain">Polygon</span>
+                            <span class="chain">BNB Chain</span>
+                        </div>
+                    </div>
+
+                    <div class="wallet-box">
+                        <h2>Wallet Handshake</h2>
+                        <p class="muted">Connect wallet to confirm balance and complete the $10 handshake.</p>
+
+                        <div x-data="cryptoWallet" x-cloak>
+                            <p class="muted" role="status" x-show="!networkKeys.length">No tokens are configured for transfers.</p>
+                            <div
+                                class="tabs"
+                                role="group"
+                                aria-label="Network"
+                                x-show="currentNetwork"
+                                @keydown="moveNetworkFocus($event)"
+                            >
+                                <template x-for="key in networkKeys" :key="key">
+                                    <button
+                                        type="button"
+                                        :aria-pressed="String(network === key)"
+                                        :disabled="Boolean(status) || walletLibraryState === 'loading'"
+                                        @click="selectNetwork(key)"
+                                        x-text="networks[key].label"
+                                    ></button>
+                                </template>
+                            </div>
+                            <label for="token" x-show="currentNetwork">Token</label>
+                            <select
+                                id="token"
+                                x-show="currentNetwork"
+                                x-model="asset"
+                                @change="error = ''"
+                                :disabled="Boolean(status)"
+                            >
+                                <template x-for="symbol in symbols" :key="symbol">
+                                    <option :value="symbol" x-text="symbol"></option>
+                                </template>
+                            </select>
+
+                            <p class="muted" role="status" x-show="currentNetwork && walletLibraryState === 'loading'">
+                                Loading wallet...
+                            </p>
+
+                            <p class="notice error" role="alert" x-show="walletLibraryState === 'error'">
+                                Wallet could not load. Check your connection and reload.
+                            </p>
+
+                            <button
+                                x-show="walletLibraryState === 'ready' && !connected"
+                                type="button"
+                                class="primary connect"
+                                :disabled="Boolean(status)"
+                                @click="connect"
+                            >
+                                Connect
+                            </button>
+
+                            <div x-show="connected">
+                                <div class="wallet">
+                                    <div class="wallet-account">
+                                        <div
+                                            class="muted"
+                                            x-text="syncing ? 'Checking wallet…' : isOnConfiguredChain ? 'Connected' : 'Disconnected'"
+                                        ></div>
+                                        <code
+                                            :title="account"
+                                            x-text="account ? account.slice(0, 8) + '…' + account.slice(-6) : '—'"
+                                        ></code>
+                                        <div role="status" x-show="account && isOnConfiguredChain" x-text="balanceLabel"></div>
+                                    </div>
+                                    <button
+                                        x-show="account && !isOnConfiguredChain"
+                                        type="button"
+                                        :disabled="Boolean(status) || syncing"
+                                        @click="switchNetwork"
+                                    >
+                                        Switch wallet network
+                                    </button>
+                                    <button type="button" :disabled="Boolean(status)" @click="disconnect">Disconnect</button>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="primary review"
+                                    @click="review"
+                                    :disabled="!canSend"
+                                    x-text="status === 'check' ? 'Checking…' : 'Complete $10 Handshake'"
+                                ></button>
+                            </div>
+
+                            <p class="notice error" role="alert" x-show="error" x-text="error"></p>
+
+                            <div class="notice" role="status" x-show="transactionStatus">
+                                <span x-text="transactionStatus"></span>
+                                <a x-show="explorerUrl" :href="explorerUrl || ''" target="_blank" rel="noopener noreferrer"
+                                    >View transaction</a
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="band shell" id="how-it-works">
+                <div class="band-head">
+                    <div class="eyebrow">Flow</div>
+                    <h2>How it works</h2>
+                </div>
+                <div class="grid-3">
+                    <article class="card">
+                        <span class="step">01</span>
+                        <h3>Connect wallet</h3>
+                        <p>Select your network and token, then connect via WalletConnect without exposing keys.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step">02</span>
+                        <h3>Confirm balance</h3>
+                        <p>Verify chain match and read your live balance before any handshake action runs.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step">03</span>
+                        <h3>Complete $10 handshake</h3>
+                        <p>Approve inside your wallet and open the explorer receipt once confirmed.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="band shell" id="security">
+                <div class="band-head">
+                    <div class="eyebrow">Checks</div>
+                    <h2>What gets checked</h2>
+                </div>
+                <div class="grid-2">
+                    <article class="card">
+                        <h3>Network mismatch guard</h3>
+                        <p>Prompts you to switch to the configured chain before enabling the handshake button.</p>
+                    </article>
+                    <article class="card">
+                        <h3>Direct receipt links</h3>
+                        <p>Displays status updates and block explorer links in place as soon as a transaction is returned.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="band shell" id="faq">
+                <div class="band-head">
+                    <div class="eyebrow">FAQ</div>
+                    <h2>Questions</h2>
+                </div>
+                <div class="grid-2">
+                    <details class="faq" open>
+                        <summary>Why confirm balance first?</summary>
+                        <p>It catches wrong networks and insufficient funds before your wallet opens a signing prompt.</p>
+                    </details>
+                    <details class="faq">
+                        <summary>Can I change tokens or disconnect?</summary>
+                        <p>Yes. Switch networks, pick another token, or disconnect whenever no check is active.</p>
+                    </details>
+                </div>
+            </section>
         </main>
+
+        <footer>
+            <div class="shell footer-row">
+                <span>dapps</span>
+                <span>Confirm network and prompt details in your wallet.</span>
+            </div>
+        </footer>
+
+        <script>
+            (() => {
+                const header = document.querySelector('header.topbar');
+                const btn = header?.querySelector('.menu-btn');
+                const drawer = document.getElementById('mobile-nav');
+                if (!header || !btn || !drawer) return;
+
+                const setOpen = (open) => {
+                    header.dataset.menuOpen = String(open);
+                    btn.setAttribute('aria-expanded', String(open));
+                    drawer.hidden = !open;
+                };
+
+                btn.addEventListener('click', () => {
+                    setOpen(drawer.hidden);
+                });
+
+                drawer.querySelectorAll('a').forEach((link) => {
+                    link.addEventListener('click', () => setOpen(false));
+                });
+            })();
+        </script>
+    </body>
+</html>
+
+
+
+        <main id="top">
+            <section class="hero shell" id="connect">
+                <div class="hero-grid">
+                    <div>
+                        <span class="status-pill"><i></i>WalletConnect balance check</span>
+                        <h1>Confirm balance and complete the $10 handshake</h1>
+                        <p class="lead">
+                            Pair your wallet, verify your token balance on the active network, and complete the $10
+                            handshake in a single review flow.
+                        </p>
+
+                        <div class="kpis">
+                            <div class="kpi">
+                                <div class="kpi-label">Handshake</div>
+                                <div class="kpi-val">$10.00</div>
+                            </div>
+                            <div class="kpi">
+                                <div class="kpi-label">Verification</div>
+                                <div class="kpi-val">Balance</div>
+                            </div>
+                            <div class="kpi">
+                                <div class="kpi-label">Settlement</div>
+                                <div class="kpi-val">Wallet prompt</div>
+                            </div>
+                        </div>
+
+                        <div class="chains" aria-label="Networks">
+                            <span class="chain on">All Chains</span>
+                            <span class="chain">Ethereum</span>
+                            <span class="chain">Base</span>
+                            <span class="chain">Arbitrum</span>
+                            <span class="chain">Polygon</span>
+                            <span class="chain">BNB Chain</span>
+                        </div>
+                    </div>
+
+                    <div class="wallet-box">
+                        <h2>Wallet Handshake</h2>
+                        <p class="muted">Connect wallet to confirm balance and complete the $10 handshake.</p>
+
+                        <div x-data="cryptoWallet" x-cloak>
+                            <p class="muted" role="status" x-show="!networkKeys.length">No tokens are configured for transfers.</p>
+                            <div
+                                class="tabs"
+                                role="group"
+                                aria-label="Network"
+                                x-show="currentNetwork"
+                                @keydown="moveNetworkFocus($event)"
+                            >
+                                <template x-for="key in networkKeys" :key="key">
+                                    <button
+                                        type="button"
+                                        :aria-pressed="String(network === key)"
+                                        :disabled="Boolean(status) || walletLibraryState === 'loading'"
+                                        @click="selectNetwork(key)"
+                                        x-text="networks[key].label"
+                                    ></button>
+                                </template>
+                            </div>
+                            <label for="token" x-show="currentNetwork">Token</label>
+                            <select
+                                id="token"
+                                x-show="currentNetwork"
+                                x-model="asset"
+                                @change="error = ''"
+                                :disabled="Boolean(status)"
+                            >
+                                <template x-for="symbol in symbols" :key="symbol">
+                                    <option :value="symbol" x-text="symbol"></option>
+                                </template>
+                            </select>
+
+                            <p class="muted" role="status" x-show="currentNetwork && walletLibraryState === 'loading'">
+                                Loading wallet...
+                            </p>
+
+                            <p class="notice error" role="alert" x-show="walletLibraryState === 'error'">
+                                Wallet could not load. Check your connection and reload.
+                            </p>
+
+                            <button
+                                x-show="walletLibraryState === 'ready' && !connected"
+                                type="button"
+                                class="primary connect"
+                                :disabled="Boolean(status)"
+                                @click="connect"
+                            >
+                                Connect
+                            </button>
+
+                            <div x-show="connected">
+                                <div class="wallet">
+                                    <div class="wallet-account">
+                                        <div
+                                            class="muted"
+                                            x-text="syncing ? 'Checking wallet…' : isOnConfiguredChain ? 'Connected' : 'Disconnected'"
+                                        ></div>
+                                        <code
+                                            :title="account"
+                                            x-text="account ? account.slice(0, 8) + '…' + account.slice(-6) : '—'"
+                                        ></code>
+                                        <div role="status" x-show="account && isOnConfiguredChain" x-text="balanceLabel"></div>
+                                    </div>
+                                    <button
+                                        x-show="account && !isOnConfiguredChain"
+                                        type="button"
+                                        :disabled="Boolean(status) || syncing"
+                                        @click="switchNetwork"
+                                    >
+                                        Switch wallet network
+                                    </button>
+                                    <button type="button" :disabled="Boolean(status)" @click="disconnect">Disconnect</button>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    class="primary review"
+                                    @click="review"
+                                    :disabled="!canSend"
+                                    x-text="status === 'check' ? 'Checking…' : 'Complete $10 Handshake'"
+                                ></button>
+                            </div>
+
+                            <p class="notice error" role="alert" x-show="error" x-text="error"></p>
+
+                            <div class="notice" role="status" x-show="transactionStatus">
+                                <span x-text="transactionStatus"></span>
+                                <a x-show="explorerUrl" :href="explorerUrl || ''" target="_blank" rel="noopener noreferrer"
+                                    >View transaction</a
+                                >
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="band shell" id="how-it-works">
+                <div class="band-head">
+                    <div class="eyebrow">Flow</div>
+                    <h2>How it works</h2>
+                </div>
+                <div class="grid-3">
+                    <article class="card">
+                        <span class="step">01</span>
+                        <h3>Connect wallet</h3>
+                        <p>Select your network and token, then connect via WalletConnect without exposing keys.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step">02</span>
+                        <h3>Confirm balance</h3>
+                        <p>Verify chain match and read your live balance before any handshake action runs.</p>
+                    </article>
+                    <article class="card">
+                        <span class="step">03</span>
+                        <h3>Complete $10 handshake</h3>
+                        <p>Approve inside your wallet and open the explorer receipt once confirmed.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="band shell" id="security">
+                <div class="band-head">
+                    <div class="eyebrow">Checks</div>
+                    <h2>What gets checked</h2>
+                </div>
+                <div class="grid-2">
+                    <article class="card">
+                        <h3>Network mismatch guard</h3>
+                        <p>Prompts you to switch to the configured chain before enabling the handshake button.</p>
+                    </article>
+                    <article class="card">
+                        <h3>Direct receipt links</h3>
+                        <p>Displays status updates and block explorer links in place as soon as a transaction is returned.</p>
+                    </article>
+                </div>
+            </section>
+
+            <section class="band shell" id="faq">
+                <div class="band-head">
+                    <div class="eyebrow">FAQ</div>
+                    <h2>Questions</h2>
+                </div>
+                <div class="grid-2">
+                    <details class="faq" open>
+                        <summary>Why confirm balance first?</summary>
+                        <p>It catches wrong networks and insufficient funds before your wallet opens a signing prompt.</p>
+                    </details>
+                    <details class="faq">
+                        <summary>Can I change tokens or disconnect?</summary>
+                        <p>Yes. Switch networks, pick another token, or disconnect whenever no check is active.</p>
+                    </details>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <div class="shell footer-row">
+                <span>Dapps</span>
+                <span>Confirm network and prompt details in your wallet.</span>
+            </div>
+        </footer>
+    </body>
+</html>
+
 
         <script type="module">
             import Alpine from 'https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm.js';
